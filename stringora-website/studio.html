@@ -322,12 +322,11 @@ function solveColor(d){
       G[c][p] = (2*a*(dr*er+dg*eg+db*eb) - a*a*(er*er+eg*eg+eb*eb))*S; }
   }
   for(let p=0;p<n;p++) upd(p);
-  const Wt=new Float32Array(n).fill(1), asg=d.assign, rank=new Int32Array(K+1); d.order.forEach((c,oi)=>rank[c+1]=oi);
   function score(c,i,j){
     const x0=nx[i], y0=ny[i], dx=nx[j]-x0, dy=ny[j]-y0, L=Math.max(Math.abs(dx),Math.abs(dy))|0;
     if(L<2) return -1e9;
     const sx=dx/L, sy=dy/L, g=G[c]; let x=x0+.5, y=y0+.5, s=0;
-    for(let k=0;k<=L;k++){ const v=g[(y|0)*W+(x|0)]; s+= (v>0 ? v : v*PEN)*Wt[(y|0)*W+(x|0)]; x+=sx; y+=sy; }
+    for(let k=0;k<=L;k++){ const v=g[(y|0)*W+(x|0)]; s+= v>0 ? v : v*PEN; x+=sx; y+=sy; }
     return s/(L+1);
   }
   const at=new Int32Array(K), prev=new Int32Array(K).fill(-1), used=[], seqs=[], best=[];
@@ -342,26 +341,30 @@ function solveColor(d){
     }
     best[c]={j:bj,s:bs};
   }
-  // weave layer by layer in the real order (background colours first, details on top)
-  let lines=0, carry=0;
-  for(let oi=0; oi<d.order.length; oi++){
-    const c=d.order[oi]; let budget=d.budget[c]+carry, made=0;
-    // areas that a later layer will cover matter little now
-    for(let p=0;p<n;p++) Wt[p] = (asg[p]>0 && rank[asg[p]]>oi) ? 0.15 : 1;
-    while(made<budget && lines<d.maxLines){
-      full(c); if(best[c].j<0 || best[c].s<=0) break;
-      const i=at[c], j=best[c].j, col=cols[c];
-      const x0=nx[i], y0=ny[i], dx=nx[j]-x0, dy=ny[j]-y0, L=Math.max(Math.abs(dx),Math.abs(dy))|0, sx=dx/L, sy=dy/L;
-      let x=x0+.5, y=y0+.5;
-      for(let k=0;k<=L;k++){ const p=(y|0)*W+(x|0);
-        cur[p*3]+=a*(col[0]-cur[p*3]); cur[p*3+1]+=a*(col[1]-cur[p*3+1]); cur[p*3+2]+=a*(col[2]-cur[p*3+2]); upd(p); x+=sx; y+=sy; }
-      used[c][i*N+j]++; used[c][j*N+i]++;
-      prev[c]=i; at[c]=j; seqs[c].push(j); lines++; made++;
-      if((lines & 63)===0) self.postMessage({type:'progress', p:lines/d.maxLines, color:c});
+  // Joint greedy: every line goes to whichever thread colour improves the picture most.
+  // The colour is re-chosen every BLOCK lines so the weaver doesn't switch spools constantly.
+  const BLOCK = d.block||1, steps = [];
+  let lines=0, cc=-1, inBlock=0;
+  for(let c=0;c<K;c++) full(c);
+  while(lines<d.maxLines){
+    if((lines & 127)===0) for(let c=0;c<K;c++) full(c);
+    if(cc<0 || inBlock>=BLOCK || best[cc].j<0 || best[cc].s<=0){
+      cc=-1; let bs=0; for(let c=0;c<K;c++) if(best[c].j>=0 && best[c].s>bs){ bs=best[c].s; cc=c; }
+      if(cc<0){ for(let c=0;c<K;c++) full(c); bs=0; for(let c=0;c<K;c++) if(best[c].j>=0 && best[c].s>bs){ bs=best[c].s; cc=c; } if(cc<0) break; }
+      inBlock=0;
     }
-    carry = budget-made;
+    const c=cc, i=at[c], j=best[c].j, col=cols[c];
+    const x0=nx[i], y0=ny[i], dx=nx[j]-x0, dy=ny[j]-y0, L=Math.max(Math.abs(dx),Math.abs(dy))|0, sx=dx/L, sy=dy/L;
+    let x=x0+.5, y=y0+.5;
+    for(let k=0;k<=L;k++){ const p=(y|0)*W+(x|0);
+      cur[p*3]+=a*(col[0]-cur[p*3]); cur[p*3+1]+=a*(col[1]-cur[p*3+1]); cur[p*3+2]+=a*(col[2]-cur[p*3+2]); upd(p); x+=sx; y+=sy; }
+    used[c][i*N+j]++; used[c][j*N+i]++;
+    prev[c]=i; at[c]=j; seqs[c].push(j); steps.push(c); lines++; inBlock++;
+    full(c);
+    for(let o=0;o<K;o++) if(o!==c && best[o].j>=0) best[o].s=score(o,at[o],best[o].j);
+    if((lines & 63)===0) self.postMessage({type:'progress', p:lines/d.maxLines, color:c});
   }
-  self.postMessage({type:'done', seqs, order:d.order});
+  self.postMessage({type:'done', seqs, steps});
 }
 self.onmessage = function(e){
   const d = e.data;
@@ -397,7 +400,7 @@ self.onmessage = function(e){
         s /= (L+1);
         if (s > bestScore){ bestScore = s; best = j; }
       }
-      if (best < 0) break;
+      if (best < 0 || bestScore <= 0) break;
       // draw chosen line into residual
       const dx = nx[best]-x0, dy = ny[best]-y0;
       const L = Math.max(Math.abs(dx), Math.abs(dy)) | 0;
@@ -588,8 +591,37 @@ function adjustPixels(data, s){
   }
 }
 /* Returns processing grid + darkness maps per thread color */
+/* For each of 32x32x32 colours, find thread coverages w (w>=0, sum<=1) so that
+   board*(1-sum w) + sum w_c*thread_c is as close as possible to that colour. */
+const _lutCache = {};
+function coverageLUT(board, cols){
+  const key = JSON.stringify([board, cols]); if (_lutCache[key]) return _lutCache[key];
+  const K = cols.length, out = new Float32Array(32768*K);
+  const E = cols.map(c=>[(c[0]-board[0])/255, (c[1]-board[1])/255, (c[2]-board[2])/255]);
+  const AtA = E.map(a=>E.map(b=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]));
+  let Lc = 0; AtA.forEach((r,i)=>Lc+=r.reduce((x,y)=>x+Math.abs(y),0)); const step = 1/Math.max(Lc,1e-6);
+  const w = new Float64Array(K), g = new Float64Array(K), Aty = new Float64Array(K);
+  function project(){ // onto {w>=0, sum<=1}
+    let sum=0; for(let c=0;c<K;c++){ if(w[c]<0) w[c]=0; sum+=w[c]; }
+    if (sum<=1) return;
+    const u = Array.from(w).sort((a,b)=>b-a); let cs=0, th=0;
+    for (let j=0;j<K;j++){ cs+=u[j]; const t=(cs-1)/(j+1); if (u[j]-t>0) th=t; }
+    for (let c=0;c<K;c++) w[c]=Math.max(0,w[c]-th);
+  }
+  for (let r=0;r<32;r++) for (let gg=0;gg<32;gg++) for (let b=0;b<32;b++){
+    const y = [(r*8+4-board[0])/255, (gg*8+4-board[1])/255, (b*8+4-board[2])/255];
+    for (let c=0;c<K;c++){ Aty[c]=E[c][0]*y[0]+E[c][1]*y[1]+E[c][2]*y[2]; w[c]=0; }
+    for (let it=0; it<120; it++){
+      for (let c=0;c<K;c++){ let t=-Aty[c]; for(let d=0;d<K;d++) t+=AtA[c][d]*w[d]; g[c]=t; }
+      for (let c=0;c<K;c++) w[c]-=step*g[c];
+      project();
+    }
+    const o = (r*1024+gg*32+b)*K; for (let c=0;c<K;c++) out[o+c]=w[c];
+  }
+  return (_lutCache[key] = out);
+}
 function buildMaps(s, g){
-  const sc = (s.mode==='color' ? 300 : PROC) / Math.max(g.iw, g.ih);
+  const sc = (s.mode==='color' ? 560 : PROC) / Math.max(g.iw, g.ih);
   const W = Math.round(g.iw*sc)+1, H = Math.round(g.ih*sc)+1;
   const cv = document.createElement('canvas'); cv.width=W; cv.height=H;
   const ctx = cv.getContext('2d', {willReadFrequently:true});
@@ -601,7 +633,7 @@ function buildMaps(s, g){
   for (let y=0;y<H;y++) for (let x=0;x<W;x++){
     inside[y*W+x] = s.shape!=='circle' || ((x-cx)**2+(y-cy)**2 <= rr) ? 1 : 0;
   }
-  let threads, maps = [], board, blend;
+  let threads, maps = [], board, blend, contrastW = null;
   if (s.mode !== 'color'){
     const light = s.style==='light';
     const m = new Float32Array(n);
@@ -629,7 +661,7 @@ function buildMaps(s, g){
     }
     return { W, H, sc, maps:null, target, inside, threads, board, blend };
   }
-  return { W, H, sc, maps, threads, board, blend };
+  return { W, H, sc, maps, threads, board, blend, contrastW };
 }
 
 /* Photo pane: crop view + generator map */
@@ -656,7 +688,7 @@ function drawSource(){
   const mp = buildMaps(s, g), mc = $('cvMap');
   mc.width = mp.W; mc.height = mp.H;
   const mctx = mc.getContext('2d'), out = mctx.createImageData(mp.W, mp.H);
-  if (mp.target){ // show the photo mapped to the nearest available thread colour
+  if (mp.target){ // show the photo mapped to the nearest thread colour to the nearest available thread colour
     const palc = [hex2rgb(mp.board), ...mp.threads.map(t=>hex2rgb(t.hex))];
     for (let i=0;i<mp.W*mp.H;i++){
       const c=[mp.target[i*3],mp.target[i*3+1],mp.target[i*3+2]]; let bi=0,bd=1e18;
@@ -692,7 +724,13 @@ function generate(){
   if (mp.target) return generateColor(s, g, mp);
   const mass = mp.maps.map(m=>{ let t=0; for (let i=0;i<m.length;i++) t+=Math.max(0,m[i]); return t; });
   const tot = mass.reduce((a,b)=>a+b,0) || 1;
-  const counts = mass.map(v=>Math.max(1, Math.round(s.lines*v/tot)));
+  let counts = mass.map(v=>Math.max(1, Math.round(s.lines*v/tot)));
+  if (mp.contrastW){
+    const K = mass.length, detailShare = K>1 ? 0.5 : 1;
+    const cm = mass.slice(0,K-1), ct = cm.reduce((a,b)=>a+b,0)||1;
+    counts = cm.map(v=>Math.max(Math.round(s.lines*0.03), Math.round(s.lines*(1-detailShare)*v/ct)));
+    counts.push(Math.round(s.lines*detailShare));
+  }
   const nx = new Float32Array(g.count), ny = new Float32Array(g.count), edge = new Uint8Array(g.count);
   g.nails.forEach((n,i)=>{ nx[i]=Math.min(mp.W-1, n[0]*mp.sc); ny[i]=Math.min(mp.H-1, n[1]*mp.sc); edge[i]=n[2]; });
   // scale line strength with resolution vs nail density
@@ -724,7 +762,7 @@ function generate(){
   };
   worker.postMessage({W:mp.W, H:mp.H, nx, ny, edge, gap:s.gap, strength, counts, maps:mp.maps}, mp.maps.map(m=>m.buffer));
 }
-const COLOR_ALPHA = [0, .14, .2, .27, .35, .45];
+const COLOR_ALPHA = [0, .06, .08, .1, .13, .17];
 function generateColor(s, g, mp){
   const nx = new Float32Array(g.count), ny = new Float32Array(g.count), edge = new Uint8Array(g.count);
   g.nails.forEach((n,i)=>{ nx[i]=Math.min(mp.W-1, n[0]*mp.sc); ny[i]=Math.min(mp.H-1, n[1]*mp.sc); edge[i]=n[2]; });
@@ -742,21 +780,18 @@ function generateColor(s, g, mp){
       worker.terminate(); worker = null; setBusy(false);
       const secs = ((performance.now()-t0)/1000).toFixed(1);
       // weave order: threads with the most lines (background) first, details last
-      const colors = d.order.map(i=>({name:mp.threads[i].name, hex:mp.threads[i].hex, seq:Array.from(d.seqs[i])}))
-        .filter(c=>c.seq.length>1);
+      // drop unused threads, remap the step list
+      const keep = mp.threads.map((t,i)=>d.seqs[i].length>1), remap = []; let k=0; keep.forEach((v,i)=>{ remap[i] = v ? k++ : -1; });
+      const colors = mp.threads.map((t,i)=>({name:t.name, hex:t.hex, seq:Array.from(d.seqs[i])})).filter((c,i)=>keep[i]);
+      const steps = d.steps.map(c=>remap[c]);
       result = { name:(img._name||'Template').replace(/\.[^.]+$/,''), createdAt:Date.now(), settings:s,
-        board: mp.board, blend:'source-over', alpha, lineCm: 1/mp.sc, colors, progress:0 };
+        board: mp.board, blend:'source-over', alpha, lineCm: 1/mp.sc, colors, steps, progress:0 };
       currentTplId = null; onResult();
       const used = totalLines(result);
       $('status').textContent = `Done in ${secs}s — ${fmt(used)} lines` + (used < s.lines*0.98 ? ' (stopped early: more lines would not improve the match)' : '.');
     }
   };
-  const palc=[hex2rgb(mp.board), ...mp.threads.map(t=>hex2rgb(t.hex))], area=new Float64Array(palc.length), assign=new Uint8Array(mp.W*mp.H);
-  for(let i=0;i<mp.W*mp.H;i++){ if(!mp.inside[i]) continue; const c=[mp.target[i*3],mp.target[i*3+1],mp.target[i*3+2]]; let bi=0,bd=1e18; palc.forEach((p,k)=>{const dd=cdist(c,p); if(dd<bd){bd=dd;bi=k;}}); area[bi]++; assign[i]=bi; }
-  const share=mp.threads.map((t,i)=>area[i+1]); const tot=share.reduce((x,y)=>x+y,0)||1;
-  const budget=share.map(v=>Math.max(Math.round(s.lines*0.03), Math.round(s.lines*v/tot)));
-  const order=mp.threads.map((t,i)=>i).sort((x,y)=>share[y]-share[x]);
-  worker.postMessage({type:'color', order, budget, assign, W:mp.W, H:mp.H, nx, ny, edge, gap:s.gap, alpha, maxLines:s.lines, pen: 0.5,
+  worker.postMessage({type:'color', block: 1, W:mp.W, H:mp.H, nx, ny, edge, gap:s.gap, alpha, maxLines:s.lines, pen: 0.5,
     target: mp.target, board: hex2rgb(mp.board), cols: mp.threads.map(t=>hex2rgb(t.hex))}, [mp.target.buffer]);
 }
 function setBusy(b){
@@ -777,7 +812,9 @@ function onResult(){
   const g = geometry(result.settings);
   result._geom = g;
   // flatten weave steps
-  const groups=[], ks=[]; result.colors.forEach((c,gi)=>{ for(let k=1;k<c.seq.length;k++){ groups.push(gi); ks.push(k); } });
+  const groups=[], ks=[];
+  if (result.steps){ const ptr=result.colors.map(()=>0); result.steps.forEach(ci=>{ groups.push(ci); ks.push(++ptr[ci]); }); }
+  else result.colors.forEach((c,gi)=>{ for(let k=1;k<c.seq.length;k++){ groups.push(gi); ks.push(k); } });
   result._g = groups; result._k = ks;
   $('alpha').value = result.alpha ? Math.round(result.alpha*100) : (result.settings.mode==='mono'?16:20);
   $('vAlpha').textContent = $('alpha').value+'%';
@@ -796,6 +833,16 @@ function renderBoard(cv, r, uptoStep, maxPx){
   ctx.save(); ctx.globalCompositeOperation = r.blend; ctx.globalAlpha = +$('alpha').value/100;
   ctx.lineWidth = r.lineCm ? Math.max(.5, r.lineCm*sc) : Math.max(.6, sc*0.06);
   let drawn = 0; const limit = uptoStep==null ? Infinity : uptoStep;
+  if (r.steps){ // colour: draw in the exact order the solver (and the weaver) uses
+    const ptr = r.colors.map(()=>1);
+    for (const ci of r.steps){
+      if (drawn >= limit) break;
+      const c = r.colors[ci], k = ptr[ci]++, p=g.nails[c.seq[k-1]], q=g.nails[c.seq[k]];
+      ctx.strokeStyle = c.hex; ctx.beginPath(); ctx.moveTo(b+p[0]*sc, b+p[1]*sc); ctx.lineTo(b+q[0]*sc, b+q[1]*sc); ctx.stroke();
+      drawn++;
+    }
+    ctx.restore(); return {ctx, sc, b, g};
+  }
   outer: for (const c of r.colors){
     ctx.strokeStyle = c.hex;
     for (let i=1;i<c.seq.length;i++){
@@ -835,7 +882,7 @@ function renderSteps(){
   $('colorChips').innerHTML = result.colors.map((c,i)=>`<span class="chip ${i===stepsColor?'on':''}" data-i="${i}"><i style="background:${c.hex}"></i>${c.name} · ${fmt(c.seq.length-1)} lines</span>`).join('');
   const c = result.colors[stepsColor], total = c.seq.length-1, pages = Math.max(1, Math.ceil(total/PER_PAGE));
   stepsPage = Math.min(stepsPage, pages-1);
-  $('stepsInfo').innerHTML = `Start the <b>${c.name}</b> thread at nail <b>${c.seq[0]+1}</b>, then wrap to each nail in order. Nail 1 is at the ${result.settings.shape==='circle'?'top':'top‑left corner'}; numbering runs clockwise.`;
+  $('stepsInfo').innerHTML = `Start the <b>${c.name}</b> thread at nail <b>${c.seq[0]+1}</b>, then wrap to each nail in order.${result.steps ? ' <b>Colour template:</b> threads take turns — keep all spools tied on and follow <b>Weave mode</b> or the downloaded .txt for the exact order.' : ''} Nail 1 is at the ${result.settings.shape==='circle'?'top':'top‑left corner'}; numbering runs clockwise.`;
   let h = '';
   for (let k = stepsPage*PER_PAGE+1; k <= Math.min(total, (stepsPage+1)*PER_PAGE); k++) h += `<div><span>${k}.</span>${c.seq[k-1]+1} → <b>${c.seq[k]+1}</b></div>`;
   $('stepsGrid').innerHTML = h;
@@ -919,6 +966,18 @@ function describe(r){
 function instructionsText(r){
   const d = describe(r), lens = threadLengthCm(r, r._geom);
   let t = `STRINGORA – STRING ART TEMPLATE\n${'='.repeat(40)}\nName: ${r.name}\nBoard: ${d.shape}\nNails: ${d.nails} (spacing ${r.settings.spacing} cm, ${BORDER} cm border)\nNail 1 is at the ${d.start}; numbers run clockwise.\nTotal lines: ${totalLines(r)}\n\n`;
+  if (r.steps){
+    t += `COLOUR WEAVING – keep every spool attached and follow the steps in order.\nEach thread starts tied at its own nail:\n`;
+    r.colors.forEach((c,i)=>{ t += `  ${c.name}: start at nail ${c.seq[0]+1} (${c.seq.length-1} lines, approx. ${Math.round(lens[i]/100)} m)\n`; });
+    t += `\n`;
+    const ptr = r.colors.map(()=>0); let n=0, i=0;
+    while (i < r.steps.length){
+      const ci = r.steps[i]; let run=[]; while (i<r.steps.length && r.steps[i]===ci){ run.push(r.colors[ci].seq[++ptr[ci]]+1); i++; }
+      t += `\n${r.colors[ci].name.toUpperCase()} (steps ${n+1}–${n+run.length}):\n`;
+      run.forEach(v=>{ n++; t += `${String(n).padStart(6)}. ${v}\n`; });
+    }
+    return t;
+  }
   r.colors.forEach((c,i)=>{
     t += `\n${'-'.repeat(40)}\n${c.name.toUpperCase()} THREAD – ${c.seq.length-1} lines, approx. ${Math.round(lens[i]/100)} m\n${'-'.repeat(40)}\nStart: tie thread on nail ${c.seq[0]+1}\n\n`;
     for (let k=1;k<c.seq.length;k++) t += `${String(k).padStart(5)}. ${c.seq[k]+1}\n`;
@@ -977,7 +1036,7 @@ $('btnSave').onclick = ()=>{
   const name = prompt('Template name', result.name); if (name===null) return;
   result.name = name.trim() || result.name;
   const id = currentTplId || ('t'+Date.now());
-  const data = { name:result.name, createdAt:result.createdAt, settings:result.settings, board:result.board, blend:result.blend, alpha:result.alpha, lineCm:result.lineCm,
+  const data = { name:result.name, createdAt:result.createdAt, settings:result.settings, board:result.board, blend:result.blend, alpha:result.alpha, lineCm:result.lineCm, steps:result.steps,
     colors: result.colors.map(c=>({name:c.name, hex:c.hex, seq:c.seq})), progress: result.progress||0 };
   try {
     localStorage.setItem('gs_t_'+id, JSON.stringify(data));
