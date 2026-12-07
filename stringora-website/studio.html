@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stringora Studio – Photo to String Art</title>
+<meta name="description" content="Create string art weaving templates from your photos in the browser. Monochrome, greyscale and colour modes, circle/square/rectangle boards, step-by-step weaving with read-aloud.">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f0d0b;--bg2:#171411;--card:#1f1b17;--line:#2e2822;--ink:#f4ede4;--muted:#a89d8f;--accent:#e8a23a;--danger:#d4553f;--ok:#7cc48f}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5;font-size:14px}
+h1,h2,h3{font-family:Fraunces,Georgia,serif}
+a{color:var(--accent)}
+button,input,select{font:inherit;color:inherit}
+header{display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:58px;border-bottom:1px solid var(--line);background:var(--bg2);position:sticky;top:0;z-index:20}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;text-decoration:none;color:var(--ink)}
+.brand img{width:30px;height:30px;border-radius:8px}
+.brand small{color:var(--accent);font-weight:500;margin-left:4px}
+.hdr-actions{display:flex;gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:500;text-decoration:none;color:var(--ink);transition:.15s}
+.btn:hover{border-color:#4a4036}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#1a1209;font-weight:600}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.danger{color:var(--danger)}
+.btn.sm{padding:6px 10px;font-size:13px}
+.btn.big{padding:13px 18px;font-size:15px;width:100%}
+
+.app{display:grid;grid-template-columns:340px 1fr;min-height:calc(100vh - 58px)}
+aside{border-right:1px solid var(--line);background:var(--bg2);overflow-y:auto;max-height:calc(100vh - 58px);position:sticky;top:58px}
+.sec{padding:18px 20px;border-bottom:1px solid var(--line)}
+.sec h3{font-size:15px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.sec h3 .n{width:22px;height:22px;border-radius:50%;background:rgba(232,162,58,.15);color:var(--accent);font:600 12px Inter;display:grid;place-items:center}
+.field{margin-bottom:12px}
+.field label{display:flex;justify-content:space-between;color:var(--muted);font-size:12.5px;margin-bottom:5px}
+.field label b{color:var(--ink);font-weight:500}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=number],select{width:100%;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:8px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{flex:1;padding:7px 4px;border:0;background:none;border-radius:7px;cursor:pointer;color:var(--muted);font-size:13px}
+.seg button.on{background:var(--accent);color:#1a1209;font-weight:600}
+.drop{display:block;border:1.5px dashed #4a4036;border-radius:12px;padding:18px;text-align:center;cursor:pointer;color:var(--muted);transition:.15s}
+.drop:hover,.drop.over{border-color:var(--accent);color:var(--ink)}
+.drop strong{display:block;color:var(--ink);margin-bottom:2px}
+.info-box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--muted)}
+.info-box b{color:var(--ink)}
+.threads{display:flex;flex-wrap:wrap;gap:8px}
+.thread{display:flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;cursor:pointer;background:var(--card);font-size:13px;user-select:none}
+.thread i{width:14px;height:14px;border-radius:50%;border:1px solid rgba(255,255,255,.25)}
+.thread.off{opacity:.4}
+.clist{display:flex;flex-direction:column;gap:6px}
+.crow{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:5px 8px}
+.crow span{flex:1;font-size:13px}.crow small{color:var(--muted);font-family:monospace}
+.crow button{border:0;background:none;color:var(--muted);cursor:pointer;font-size:15px;padding:2px 6px}.crow button:hover{color:var(--danger)}
+input.swatch{width:34px;height:28px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer}
+.progress{height:6px;background:var(--card);border-radius:3px;overflow:hidden;margin-top:12px;display:none}
+.progress div{height:100%;width:0;background:var(--accent);transition:width .1s}
+.status{font-size:12.5px;color:var(--muted);margin-top:8px;min-height:18px}
+.hidden{display:none!important}
+
+main{display:flex;flex-direction:column;min-width:0}
+.tabs{display:flex;gap:4px;padding:12px 20px 0;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{padding:10px 16px;border:0;background:none;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;font-weight:500;white-space:nowrap}
+.tabs button.on{color:var(--ink);border-color:var(--accent)}
+.tabs button:disabled{opacity:.35;cursor:not-allowed}
+.pane{padding:20px;flex:1;display:none}
+.pane.on{display:block}
+.stage{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.canvas-wrap{flex:1 1 460px;max-width:720px;background:repeating-conic-gradient(#1a1714 0 25%,#151210 0 50%) 0 0/24px 24px;border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;justify-content:center}
+.canvas-wrap canvas{max-width:100%;height:auto;display:block}
+.side{flex:0 1 280px;display:flex;flex-direction:column;gap:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.stat h4{font-size:12px;color:var(--muted);font-weight:500;margin-bottom:8px;text-transform:uppercase;letter-spacing:.06em}
+.stat ul{list-style:none}
+.stat li{display:flex;justify-content:space-between;padding:4px 0;font-size:13px}
+.stat li span:first-child{color:var(--muted)}
+.stat .btns{display:flex;flex-direction:column;gap:8px}
+.empty{color:var(--muted);text-align:center;padding:80px 20px}
+.empty h2{color:var(--ink);font-size:24px;margin-bottom:8px}
+
+.steps-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px;margin-top:14px}
+.steps-grid div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:13px;font-variant-numeric:tabular-nums}
+.steps-grid div span{color:var(--muted);font-size:11px;margin-right:6px}
+.pager{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);cursor:pointer;background:var(--card);font-size:13px}
+.chip.on{border-color:var(--accent);color:var(--accent)}
+.chip i{width:10px;height:10px;border-radius:50%}
+
+.weave-big{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;text-align:center}
+.weave-big .lbl{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.weave-big .nail{font-family:Fraunces,serif;font-size:72px;line-height:1;color:var(--accent);margin:6px 0 4px;font-variant-numeric:tabular-nums}
+.weave-big .from{color:var(--muted);font-size:14px}
+.weave-ctrl{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px}
+.upnext{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+.upnext span{padding:3px 8px;border-radius:6px;background:var(--bg);font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.kbd{font-size:11.5px;color:var(--muted);text-align:center}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+.modal.on{display:flex}
+.modal-box{background:var(--bg2);border:1px solid var(--line);border-radius:16px;width:100%;max-width:760px;max-height:85vh;overflow:auto;padding:24px}
+.modal-box h2{font-size:22px;margin-bottom:4px}
+.tpl-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-top:18px}
+.tpl{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tpl img{width:100%;aspect-ratio:1;object-fit:contain;background:#000;display:block}
+.tpl .b{padding:10px 12px}
+.tpl .b strong{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tpl .b small{color:var(--muted);font-size:12px}
+.tpl .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#111;padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;z-index:60;font-weight:500;pointer-events:none}
+.toast.on{opacity:1;transform:translateX(-50%)}
+
+@media(max-width:860px){
+  .app{grid-template-columns:1fr}
+  aside{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--line)}
+  .hdr-actions .hide-m{display:none}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="brand" href="index.html">
+    <img src="assets/icon.svg" alt="Stringora logo">
+    <span>String<span style="color:var(--accent)">ora</span></span> <small>Studio</small>
+  </a>
+  <div class="hdr-actions">
+    <button class="btn" id="btnTemplates">📁 My Templates</button>
+    <a class="btn hide-m" href="https://play.google.com/store/apps/details?id=com.geniecrafts.geniestrings" target="_blank" rel="noopener">Android app</a>
+  </div>
+</header>
+
+<div class="app">
+<aside>
+  <!-- 1. PHOTO -->
+  <div class="sec">
+    <h3><span class="n">1</span>Photo</h3>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="image/*" hidden>
+      <strong>Choose a photo</strong>or drag &amp; drop it here
+    </label>
+    <div id="photoAdj" class="hidden" style="margin-top:14px">
+      <div class="field"><label>Zoom <b id="vZoom">1.00×</b></label><input type="range" id="zoom" min="1" max="4" step="0.01" value="1"></div>
+      <div class="row2">
+        <div class="field"><label>Move X</label><input type="range" id="offX" min="-1" max="1" step="0.01" value="0"></div>
+        <div class="field"><label>Move Y</label><input type="range" id="offY" min="-1" max="1" step="0.01" value="0"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Brightness <b id="vBri">0</b></label><input type="range" id="bri" min="-100" max="100" value="0"></div>
+        <div class="field"><label>Contrast <b id="vCon">0</b></label><input type="range" id="con" min="-100" max="100" value="0"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. BOARD -->
+  <div class="sec">
+    <h3><span class="n">2</span>Board</h3>
+    <div class="field"><div class="seg" id="shapeSeg">
+      <button data-v="circle" class="on">◯ Circle</button><button data-v="square">□ Square</button><button data-v="rect">▭ Rectangle</button>
+    </div></div>
+    <div class="field" id="fDiam"><label>Diameter (cm)</label><input type="number" id="diam" value="40" min="10" max="300" step="1"></div>
+    <div class="field hidden" id="fSize"><label>Side (cm)</label><input type="number" id="size" value="40" min="10" max="300" step="1"></div>
+    <div class="row2 hidden" id="fRect">
+      <div class="field"><label>Width (cm)</label><input type="number" id="bw" value="50" min="10" max="300" step="1"></div>
+      <div class="field"><label>Height (cm)</label><input type="number" id="bh" value="35" min="10" max="300" step="1"></div>
+    </div>
+    <div class="field"><label>Nail spacing (cm)</label><input type="number" id="spacing" value="0.5" min="0.2" max="5" step="0.1"></div>
+    <div class="info-box" id="boardInfo"></div>
+  </div>
+
+  <!-- 3. PORTRAIT -->
+  <div class="sec">
+    <h3><span class="n">3</span>Portrait mode</h3>
+    <div class="field"><div class="seg" id="modeSeg">
+      <button data-v="mono">Monochrome</button><button data-v="grey" class="on">Greyscale</button><button data-v="color">Color</button>
+    </div></div>
+    <div class="field" id="fThresh"><label>Threshold <b id="vThr">50%</b></label><input type="range" id="thresh" min="5" max="95" value="50"></div>
+    <div class="field" id="fStyle"><label>Thread / board</label>
+      <select id="style"><option value="dark">Black thread on white board</option><option value="light">White thread on black board</option></select>
+    </div>
+    <div class="field hidden" id="fPalette"><label>Palette</label>
+      <select id="palette"><option value="custom">Custom threads – pick your own colors</option><option value="cmyk">CMYK – on white board</option><option value="rgb">RGB – on black board</option></select>
+    </div>
+    <div class="hidden" id="fCustom">
+      <div class="field"><label>Board color</label>
+        <div style="display:flex;gap:8px;align-items:center"><input type="color" id="boardColor" value="#f7f3ec" class="swatch"><select id="boardPreset" style="flex:1"><option value="">Preset…</option><option value="#f7f3ec">White / natural</option><option value="#0e0e0e">Black</option><option value="#c9a27a">Plywood</option><option value="#5a3a22">Dark wood</option><option value="#1f2a44">Navy</option></select></div>
+      </div>
+      <div class="field"><label>Thread colors <b id="vCustomN"></b></label><div id="customList" class="clist"></div></div>
+      <div class="row2" style="margin-bottom:8px">
+        <button class="btn sm" id="btnAddColor">+ Add color</button>
+        <button class="btn sm" id="btnAutoPick">✨ Pick from photo</button>
+      </div>
+      <div class="field"><label>Colors to auto‑pick <b id="vAutoN">5</b></label><input type="range" id="autoN" min="2" max="8" value="5"></div>
+    </div>
+    <div class="field hidden" id="fThreads"><label>Thread colors</label><div class="threads" id="threads"></div></div>
+  </div>
+
+  <!-- 4. WEAVING -->
+  <div class="sec">
+    <h3><span class="n">4</span>Weaving</h3>
+    <div class="field"><label>Max lines <b id="vLines">4,000</b></label><input type="range" id="lines" min="1000" max="25000" step="250" value="4000"></div>
+    <div class="field"><label>Minimum weaving gap <b id="vGap">20 nails</b></label><input type="range" id="gap" min="1" max="80" value="20"></div>
+    <div class="field"><label>Line weight <b id="vWeight">Medium</b></label><input type="range" id="weight" min="1" max="5" value="3"></div>
+    <button class="btn primary big" id="btnGen" disabled>✨ Generate template</button>
+    <button class="btn big hidden" id="btnCancel" style="margin-top:8px">Cancel</button>
+    <div class="progress" id="prog"><div></div></div>
+    <div class="status" id="status">Add a photo to begin.</div>
+  </div>
+</aside>
+
+<main>
+  <div class="tabs" id="tabs">
+    <button data-t="photo" class="on">Photo</button>
+    <button data-t="preview" disabled>Preview</button>
+    <button data-t="steps" disabled>Instructions</button>
+    <button data-t="weave" disabled>Weave mode</button>
+  </div>
+
+  <!-- PHOTO PANE -->
+  <div class="pane on" id="pane-photo">
+    <div id="photoEmpty" class="empty">
+      <img src="assets/logo.svg" alt="Stringora" style="width:340px;max-width:90%;margin-bottom:18px">
+      <h2>Photo → string art</h2>
+      <p>Upload a photo, set up your board, and Stringora will calculate a nail‑by‑nail thread path.<br>Everything runs in your browser — your photo never leaves your device.</p>
+    </div>
+    <div class="stage hidden" id="photoStage">
+      <div class="canvas-wrap"><canvas id="cvSource"></canvas></div>
+      <div class="side">
+        <div class="stat"><h4>What the generator sees</h4><canvas id="cvMap" style="width:100%;border-radius:8px;background:#fff"></canvas></div>
+        <div class="stat"><h4>Tip</h4><p style="color:var(--muted);font-size:13px">Portraits with a plain background and strong lighting give the best results. Boost contrast if the face looks flat.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PREVIEW PANE -->
+  <div class="pane" id="pane-preview">
+    <div class="stage">
+      <div class="canvas-wrap"><canvas id="cvPreview"></canvas></div>
+      <div class="side">
+        <div class="stat"><h4>Template</h4><ul id="statList"></ul></div>
+        <div class="stat">
+          <h4>Preview</h4>
+          <div class="field"><label>Thread opacity <b id="vAlpha">20%</b></label><input type="range" id="alpha" min="3" max="60" value="20"></div>
+          <label style="display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px"><input type="checkbox" id="showNails" checked> Show nails</label>
+        </div>
+        <div class="stat"><h4>Save &amp; export</h4><div class="btns">
+          <button class="btn primary" id="btnSave">💾 Save to My Templates</button>
+          <button class="btn" id="btnTxt">⬇ Instructions (.txt)</button>
+          <button class="btn" id="btnPrint">🖨 Printable instructions</button>
+          <button class="btn" id="btnSvg">📐 Nail layout (.svg, 1:1 scale)</button>
+          <button class="btn" id="btnPng">🖼 Preview image (.png)</button>
+          <button class="btn" id="btnShare">↗ Share</button>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEPS PANE -->
+  <div class="pane" id="pane-steps">
+    <div class="pager" id="colorChips"></div>
+    <p class="status" id="stepsInfo" style="margin-top:12px"></p>
+    <div class="steps-grid" id="stepsGrid"></div>
+    <div class="pager" style="margin-top:16px;justify-content:center">
+      <button class="btn sm" id="pgPrev">← Prev</button><span id="pgInfo" style="color:var(--muted)"></span><button class="btn sm" id="pgNext">Next →</button>
+    </div>
+  </div>
+
+  <!-- WEAVE PANE -->
+  <div class="pane" id="pane-weave">
+    <div class="stage">
+      <div class="canvas-wrap"><canvas id="cvWeave"></canvas></div>
+      <div class="side">
+        <div class="weave-big">
+          <div class="lbl" id="wColor">Thread</div>
+          <div class="nail" id="wNail">–</div>
+          <div class="from" id="wFrom"></div>
+          <div class="upnext" id="wNext"></div>
+        </div>
+        <div class="weave-ctrl">
+          <button class="btn" id="wPrev">◀ Back</button>
+          <button class="btn primary" id="wPlay">▶ Auto‑play</button>
+          <button class="btn" id="wNextBtn">Next ▶</button>
+        </div>
+        <div class="stat">
+          <div class="field"><label>Step <b id="wStepLbl"></b></label><input type="range" id="wSeek" min="0" value="0"></div>
+          <div class="field"><label>Auto‑play speed <b id="vSpeed">3 s/step</b></label><input type="range" id="speed" min="1" max="10" value="3"></div>
+          <label style="display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px"><input type="checkbox" id="voice" checked> Read nail numbers aloud</label>
+        </div>
+        <p class="kbd">Keyboard: <b>Space</b> / <b>→</b> next · <b>←</b> back · <b>P</b> play/pause</p>
+      </div>
+    </div>
+  </div>
+</main>
+</div>
+
+<div class="modal" id="tplModal">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:start;gap:12px">
+      <div><h2>My Templates</h2><p style="color:var(--muted)">Saved in this browser. Open one to re‑download, share or keep weaving where you left off.</p></div>
+      <button class="btn sm" id="tplClose">✕</button>
+    </div>
+    <div class="tpl-list" id="tplList"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- ============ Worker: thread path solver ============ -->
+<script type="text/js-worker" id="workerSrc">
+self.onmessage = function(e){
+  const d = e.data;
+  const W = d.W, H = d.H, nx = d.nx, ny = d.ny, N = nx.length;
+  const edge = d.edge;              // per-nail bitmask of board edges (rect boards)
+  const gap = d.gap, strength = d.strength;
+  const total = d.counts.reduce((a,b)=>a+b,0);
+  let done = 0;
+  const out = [];
+  for (let c = 0; c < d.maps.length; c++){
+    const r = d.maps[c];            // Float32Array residual darkness
+    const want = d.counts[c];
+    const seq = [0];
+    let cur = 0, prev = -1;
+    // pair usage to avoid re-threading identical chords too often
+    const used = new Uint8Array(N*N);
+    for (let li = 0; li < want; li++){
+      let best = -1, bestScore = -1e9;
+      const x0 = nx[cur], y0 = ny[cur];
+      for (let j = 0; j < N; j++){
+        if (j === cur || j === prev) continue;
+        let dist = Math.abs(j-cur); dist = Math.min(dist, N-dist);
+        if (dist < gap) continue;
+        if (edge[cur] & edge[j]) continue;       // same straight edge
+        if (used[cur*N+j] > 1) continue;
+        const dx = nx[j]-x0, dy = ny[j]-y0;
+        const L = Math.max(Math.abs(dx), Math.abs(dy)) | 0;
+        if (L < 2) continue;
+        const sx = dx/L, sy = dy/L;
+        let x = x0 + .5, y = y0 + .5, s = 0;
+        for (let k = 0; k <= L; k++){ s += r[(y|0)*W + (x|0)]; x += sx; y += sy; }
+        s /= (L+1);
+        if (s > bestScore){ bestScore = s; best = j; }
+      }
+      if (best < 0) break;
+      // draw chosen line into residual
+      const dx = nx[best]-x0, dy = ny[best]-y0;
+      const L = Math.max(Math.abs(dx), Math.abs(dy)) | 0;
+      const sx = dx/L, sy = dy/L;
+      let x = x0 + .5, y = y0 + .5;
+      for (let k = 0; k <= L; k++){ r[(y|0)*W + (x|0)] -= strength; x += sx; y += sy; }
+      used[cur*N+best]++; used[best*N+cur]++;
+      prev = cur; cur = best; seq.push(best);
+      done++;
+      if ((done & 63) === 0) self.postMessage({type:'progress', p: done/total, color:c});
+    }
+    done += want - (seq.length-1);
+    out.push(seq);
+  }
+  self.postMessage({type:'done', seqs: out});
+};
+</script>
+
+<script>
+/* ================= Helpers ================= */
+const $ = id => document.getElementById(id);
+const BORDER = 1.5;                       // cm border buffer
+const PROC = 420;                         // processing resolution (px, longest side)
+const fmt = n => n.toLocaleString('en-IN');
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('on'),2200); }
+function download(name, data, type){
+  const blob = data instanceof Blob ? data : new Blob([data], {type});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
+function segVal(id){ return document.querySelector('#'+id+' .on').dataset.v; }
+function bindSeg(id, cb){
+  $(id).addEventListener('click', e=>{
+    const b = e.target.closest('button'); if(!b) return;
+    $(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on', x===b)); cb && cb(b.dataset.v);
+  });
+}
+function setSeg(id, v){ $(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on', x.dataset.v===v)); }
+
+const PALETTES = {
+  cmyk: { board:'#f7f3ec', blend:'multiply', threads:[
+    {key:'y', name:'Yellow',  hex:'#f2c500'},
+    {key:'c', name:'Cyan',    hex:'#0096d6'},
+    {key:'m', name:'Magenta', hex:'#d6006f'},
+    {key:'k', name:'Black',   hex:'#141414'} ]},
+  rgb:  { board:'#0b0b0b', blend:'lighter', threads:[
+    {key:'r', name:'Red',   hex:'#ff2a2a'},
+    {key:'g', name:'Green', hex:'#22e05a'},
+    {key:'b', name:'Blue',  hex:'#2f6bff'} ]}
+};
+const custom = { board:'#f7f3ec', colors:['#1b1b1b','#7a2e22','#d48a5a','#e9c9a6','#2d4a86'], picked:false };
+const NAMED = [['Black','#111111'],['White','#f5f5f5'],['Grey','#8a8a8a'],['Charcoal','#3a3a3a'],['Red','#d22b2b'],['Maroon','#7a1f24'],['Orange','#ef7d22'],['Yellow','#f2d21b'],['Gold','#c9a227'],['Olive','#6b6b2a'],['Green','#2f9e44'],['Dark green','#1f5130'],['Teal','#1b8a8a'],['Cyan','#1fb6d9'],['Blue','#2a5bd7'],['Navy','#1d2a5c'],['Purple','#6c3cb4'],['Magenta','#c2188b'],['Pink','#f08bb0'],['Brown','#6b4226'],['Tan','#c8935e'],['Skin','#e5b48f'],['Beige','#e8d8bd'],['Cream','#f3e9d2']];
+const hex2rgb = h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const rgb2hex = c=>'#'+c.map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join('');
+function cdist(a,b){ const rm=(a[0]+b[0])/2, dr=a[0]-b[0], dg=a[1]-b[1], db=a[2]-b[2]; return (2+rm/256)*dr*dr + 4*dg*dg + (2+(255-rm)/256)*db*db; }
+function colorName(h){ const c=hex2rgb(h); let best=NAMED[0][0], bd=1e18; NAMED.forEach(([n,x])=>{ const d=cdist(c,hex2rgb(x)); if(d<bd){bd=d;best=n;} }); return best; }
+function renderCustom(){
+  $('boardColor').value = custom.board;
+  $('vCustomN').textContent = custom.colors.length+' threads';
+  $('customList').innerHTML = custom.colors.map((h,i)=>`<div class="crow"><input type="color" class="swatch" value="${h}" data-i="${i}"><span>${colorName(h)}</span><small>${h}</small><button data-del="${i}" title="Remove">✕</button></div>`).join('');
+}
+$('customList').addEventListener('input', e=>{ if(e.target.dataset.i!=null){ custom.colors[+e.target.dataset.i]=e.target.value; const r=e.target.parentElement; r.querySelector('span').textContent=colorName(e.target.value); r.querySelector('small').textContent=e.target.value; liveRedraw(); }});
+$('customList').addEventListener('click', e=>{ const d=e.target.dataset.del; if(d==null) return; if(custom.colors.length<=1) return toast('Keep at least one thread'); custom.colors.splice(+d,1); renderCustom(); drawSource(); });
+$('btnAddColor').onclick = ()=>{ if(custom.colors.length>=10) return toast('Up to 10 thread colors'); custom.colors.push('#888888'); renderCustom(); drawSource(); };
+$('boardColor').oninput = ()=>{ custom.board=$('boardColor').value; liveRedraw(); };
+$('boardPreset').onchange = ()=>{ if($('boardPreset').value){ custom.board=$('boardPreset').value; $('boardPreset').value=''; renderCustom(); drawSource(); if(img) autoPick(); } };
+$('autoN').oninput = ()=>{ $('vAutoN').textContent=$('autoN').value; };
+$('btnAutoPick').onclick = ()=>{ if(!img) return toast('Add a photo first'); autoPick(); toast('Picked '+custom.colors.length+' thread colors from your photo'); };
+
+/* k-means on the cropped photo: find the main colors, drop the one closest to the board */
+function autoPick(){
+  const s = getSettings(), g = geometry(s); if(!g||!img) return;
+  const W = 120, H = Math.max(1, Math.round(120*g.ih/g.iw));
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const ctx=cv.getContext('2d');
+  ctx.fillStyle=custom.board; ctx.fillRect(0,0,W,H); drawCropped(ctx,W,H,s);
+  const d=ctx.getImageData(0,0,W,H).data; adjustPixels(d,s);
+  const pts=[]; const cx=(W-1)/2, cy=(H-1)/2;
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){ if(s.shape==='circle' && ((x-cx)**2/(cx*cx)+(y-cy)**2/(cy*cy))>1) continue; const i=(y*W+x)*4; pts.push([d[i],d[i+1],d[i+2]]); }
+  const k = +$('autoN').value + 1;
+  const cents=[hex2rgb(custom.board)];
+  while(cents.length<k){ // farthest-point init (deterministic)
+    let bp=pts[0], bd=-1; for(const p of pts){ let m=1e18; for(const c of cents) m=Math.min(m,cdist(p,c)); if(m>bd){bd=m;bp=p;} } cents.push(bp.slice());
+  }
+  for(let it=0;it<12;it++){
+    const acc=cents.map(()=>[0,0,0,0]);
+    for(const p of pts){ let bi=0,bd=1e18; cents.forEach((c,i)=>{const dd=cdist(p,c); if(dd<bd){bd=dd;bi=i;}}); const a=acc[bi]; a[0]+=p[0];a[1]+=p[1];a[2]+=p[2];a[3]++; }
+    acc.forEach((a,i)=>{ if(i>0 && a[3]) cents[i]=[a[0]/a[3],a[1]/a[3],a[2]/a[3]]; }); // centroid 0 stays the board color
+  }
+  custom.colors = cents.slice(1).map(rgb2hex); custom.picked = true;
+  renderCustom(); drawSource();
+}
+const threadOn = { y:true, c:true, m:true, k:true, r:true, g:true, b:true };
+
+/* ================= State ================= */
+let img = null, result = null, worker = null, currentTplId = null;
+
+/* ================= Settings ================= */
+function getSettings(){
+  return {
+    shape: segVal('shapeSeg'),
+    diam: +$('diam').value, size: +$('size').value, w: +$('bw').value, h: +$('bh').value,
+    spacing: +$('spacing').value,
+    mode: segVal('modeSeg'),
+    thresh: +$('thresh').value, style: $('style').value, palette: $('palette').value,
+    threads: {...threadOn}, custom: {board: custom.board, colors: custom.colors.slice()},
+    lines: +$('lines').value, gap: +$('gap').value, weight: +$('weight').value,
+    zoom: +$('zoom').value, offX: +$('offX').value, offY: +$('offY').value,
+    bri: +$('bri').value, con: +$('con').value
+  };
+}
+
+/* Board geometry in cm. Nail coordinates are relative to the inner (nail) area. */
+function geometry(s){
+  let ow, oh;
+  if (s.shape==='circle') ow = oh = s.diam;
+  else if (s.shape==='square') ow = oh = s.size;
+  else { ow = s.w; oh = s.h; }
+  const iw = ow - 2*BORDER, ih = oh - 2*BORDER;
+  if (!(iw > 2 && ih > 2) || !(s.spacing > 0)) return null;
+  const nails = [];
+  if (s.shape==='circle'){
+    const r = iw/2, n = Math.floor(Math.PI*iw / s.spacing);
+    for (let i=0;i<n;i++){ const a = i/n*2*Math.PI; nails.push([r + r*Math.sin(a), r - r*Math.cos(a), 0]); }
+  } else {
+    const P = 2*(iw+ih), n = Math.floor(P / s.spacing);
+    for (let i=0;i<n;i++){
+      const t = i/n*P; let x,y;
+      if (t < iw){ x=t; y=0; }
+      else if (t < iw+ih){ x=iw; y=t-iw; }
+      else if (t < 2*iw+ih){ x=iw-(t-iw-ih); y=ih; }
+      else { x=0; y=ih-(t-2*iw-ih); }
+      const e = (y<1e-6?1:0) | (x>iw-1e-6?2:0) | (y>ih-1e-6?4:0) | (x<1e-6?8:0);
+      nails.push([x,y,e]);
+    }
+  }
+  return { ow, oh, iw, ih, nails, count: nails.length };
+}
+
+function updateBoardInfo(){
+  const s = getSettings(), g = geometry(s);
+  $('fDiam').classList.toggle('hidden', s.shape!=='circle');
+  $('fSize').classList.toggle('hidden', s.shape!=='square');
+  $('fRect').classList.toggle('hidden', s.shape!=='rect');
+  if (!g){ $('boardInfo').innerHTML = '<span style="color:var(--danger)">Board is too small for the 1.5 cm border.</span>'; return; }
+  $('boardInfo').innerHTML = `<b>${fmt(g.count)} nails</b> · nail area ${g.iw.toFixed(1)} × ${g.ih.toFixed(1)} cm<br>Includes a ${BORDER} cm border buffer on every side.`;
+  $('gap').max = Math.max(2, Math.floor(g.count/3));
+  if (+$('gap').value > +$('gap').max) $('gap').value = $('gap').max;
+  $('vGap').textContent = $('gap').value + ' nails';
+  drawSource();
+}
+
+function updateModeUI(){
+  const m = segVal('modeSeg');
+  $('fThresh').classList.toggle('hidden', m!=='mono');
+  $('fStyle').classList.toggle('hidden', m==='color');
+  $('fPalette').classList.toggle('hidden', m!=='color');
+  const pv = $('palette').value;
+  $('fThreads').classList.toggle('hidden', m!=='color' || pv==='custom');
+  $('fCustom').classList.toggle('hidden', m!=='color' || pv!=='custom');
+  if (m==='color' && pv==='custom'){ renderCustom(); if(img && !custom.picked) autoPick(); }
+  if (pv!=='custom') renderThreadChips();
+  drawSource();
+}
+function renderThreadChips(){
+  const pal = PALETTES[$('palette').value] || PALETTES.cmyk;
+  $('threads').innerHTML = pal.threads.map(t=>`<span class="thread ${threadOn[t.key]?'':'off'}" data-k="${t.key}"><i style="background:${t.hex}"></i>${t.name}</span>`).join('');
+}
+$('threads').addEventListener('click', e=>{
+  const c = e.target.closest('.thread'); if(!c) return;
+  const pal = PALETTES[$('palette').value];
+  const k = c.dataset.k;
+  const onCount = pal.threads.filter(t=>threadOn[t.key]).length;
+  if (threadOn[k] && onCount===1) return toast('Keep at least one thread color');
+  threadOn[k] = !threadOn[k]; renderThreadChips(); drawSource();
+});
+
+/* ================= Image preparation ================= */
+function drawCropped(ctx, W, H, s){
+  const base = Math.max(W/img.width, H/img.height) * s.zoom;
+  const dw = img.width*base, dh = img.height*base;
+  const dx = (W-dw)/2 + s.offX*(dw-W)/2, dy = (H-dh)/2 + s.offY*(dh-H)/2;
+  ctx.drawImage(img, dx, dy, dw, dh);
+}
+function adjustPixels(data, s){
+  const c = s.con*2.55, cf = (259*(c+255))/(255*(259-c)), b = s.bri*1.28;
+  for (let i=0;i<data.length;i+=4){
+    for (let k=0;k<3;k++){ let v=(data[i+k]-128)*cf+128+b; data[i+k] = v<0?0:v>255?255:v; }
+  }
+}
+/* Returns processing grid + darkness maps per thread color */
+function buildMaps(s, g){
+  const sc = PROC / Math.max(g.iw, g.ih);
+  const W = Math.round(g.iw*sc)+1, H = Math.round(g.ih*sc)+1;
+  const cv = document.createElement('canvas'); cv.width=W; cv.height=H;
+  const ctx = cv.getContext('2d', {willReadFrequently:true});
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+  drawCropped(ctx, W, H, s);
+  const id = ctx.getImageData(0,0,W,H), px = id.data; adjustPixels(px, s);
+  const n = W*H, cx=(W-1)/2, cy=(H-1)/2, rr=cx*cx;
+  const inside = new Uint8Array(n);
+  for (let y=0;y<H;y++) for (let x=0;x<W;x++){
+    inside[y*W+x] = s.shape!=='circle' || ((x-cx)**2+(y-cy)**2 <= rr) ? 1 : 0;
+  }
+  let threads, maps = [], board, blend;
+  if (s.mode !== 'color'){
+    const light = s.style==='light';
+    const m = new Float32Array(n);
+    for (let i=0;i<n;i++){
+      if(!inside[i]) continue;
+      const L = (0.299*px[i*4]+0.587*px[i*4+1]+0.114*px[i*4+2])/255;
+      let d = light ? L : 1-L;
+      if (s.mode==='mono') d = d > (light ? 1-s.thresh/100 : s.thresh/100) ? 1 : 0;
+      m[i] = d;
+    }
+    maps.push(m);
+    threads = [ light ? {key:'w',name:'White',hex:'#f5f2ec'} : {key:'k',name:'Black',hex:'#141414'} ];
+    board = light ? '#0e0e0e' : '#f7f3ec'; blend = light ? 'lighter' : 'multiply';
+  } else if (s.palette==='custom'){
+    const brd = hex2rgb(s.custom.board);
+    const cols = s.custom.colors.map(h=>({h, d:cdist(hex2rgb(h),brd)})).sort((a,b)=>a.d-b.d).map(o=>o.h);
+    threads = cols.map(h=>({key:h, name:colorName(h), hex:h}));
+    const palc = [brd, ...cols.map(hex2rgb)];
+    board = s.custom.board; blend = 'source-over';
+    const buf = new Float32Array(n*3); for(let i=0;i<n;i++){ buf[i*3]=px[i*4]; buf[i*3+1]=px[i*4+1]; buf[i*3+2]=px[i*4+2]; }
+    const raw = cols.map(()=>new Float32Array(n));
+    for (let y=0;y<H;y++) for (let x=0;x<W;x++){
+      const i=y*W+x; if(!inside[i]) continue;
+      const cl=v=>v<0?0:v>255?255:v; const c=[cl(buf[i*3]),cl(buf[i*3+1]),cl(buf[i*3+2])];
+      let bi=0, bd=1e18; for(let p=0;p<palc.length;p++){ const dd=cdist(c,palc[p]); if(dd<bd){bd=dd;bi=p;} }
+      if (bi>0) raw[bi-1][i]=1;
+      const e=[(c[0]-palc[bi][0])*.8, (c[1]-palc[bi][1])*.8, (c[2]-palc[bi][2])*.8]; // damped error
+      const spread=(xx,yy,f)=>{ if(xx<0||xx>=W||yy>=H) return; const j=yy*W+xx; if(!inside[j]) return; buf[j*3]+=e[0]*f; buf[j*3+1]+=e[1]*f; buf[j*3+2]+=e[2]*f; };
+      spread(x+1,y,7/16); spread(x-1,y+1,3/16); spread(x,y+1,5/16); spread(x+1,y+1,1/16);
+    }
+    // soften into density maps (3x3 box blur)
+    raw.forEach(r=>{
+      const m=new Float32Array(n);
+      for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const i=y*W+x; if(!inside[i]) continue; let t=0,c=0;
+        for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){ const xx=x+dx, yy=y+dy; if(xx<0||yy<0||xx>=W||yy>=H) continue; t+=r[yy*W+xx]; c++; }
+        m[i]=t/c; }
+      maps.push(m);
+    });
+    // weave big background areas first, small details last (on top)
+    const mass = maps.map(m=>m.reduce((a,v)=>a+v,0));
+    const order = mass.map((v,i)=>i).sort((x,y)=>mass[y]-mass[x]);
+    maps = order.map(i=>maps[i]); threads = order.map(i=>threads[i]);
+  } else {
+    const pal = PALETTES[s.palette];
+    threads = pal.threads.filter(t=>s.threads[t.key]);
+    board = pal.board; blend = pal.blend;
+    threads.forEach(t=>{
+      const m = new Float32Array(n);
+      for (let i=0;i<n;i++){
+        if(!inside[i]) continue;
+        const r=px[i*4]/255, gg=px[i*4+1]/255, b=px[i*4+2]/255;
+        let v;
+        if (s.palette==='rgb'){ v = t.key==='r'?r : t.key==='g'?gg : b; }
+        else {
+          const k = 1-Math.max(r,gg,b);
+          if (t.key==='k') v = k;
+          else if (k>=0.999) v = 0;
+          else v = t.key==='c' ? (1-r-k)/(1-k) : t.key==='m' ? (1-gg-k)/(1-k) : (1-b-k)/(1-k);
+        }
+        m[i] = v;
+      }
+      maps.push(m);
+    });
+  }
+  return { W, H, sc, maps, threads, board, blend };
+}
+
+/* Photo pane: crop view + generator map */
+function drawSource(){
+  if (!img) return;
+  const s = getSettings(), g = geometry(s); if (!g) return;
+  const cv = $('cvSource'), D = 640, sc = D/Math.max(g.ow,g.oh);
+  cv.width = Math.round(g.ow*sc); cv.height = Math.round(g.oh*sc);
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#2a241e'; ctx.fillRect(0,0,cv.width,cv.height);
+  const bx = BORDER*sc, iw = g.iw*sc, ih = g.ih*sc;
+  ctx.save(); ctx.translate(bx,bx);
+  const tmp = document.createElement('canvas'); tmp.width=Math.round(iw); tmp.height=Math.round(ih);
+  const tctx = tmp.getContext('2d'); tctx.fillStyle='#fff'; tctx.fillRect(0,0,tmp.width,tmp.height);
+  drawCropped(tctx, tmp.width, tmp.height, s);
+  const d = tctx.getImageData(0,0,tmp.width,tmp.height); adjustPixels(d.data, s); tctx.putImageData(d,0,0);
+  if (s.shape==='circle'){ ctx.beginPath(); ctx.arc(iw/2, ih/2, iw/2, 0, 7); ctx.clip(); }
+  ctx.drawImage(tmp,0,0); ctx.restore();
+  ctx.fillStyle = '#e8a23a';
+  const step = Math.max(1, Math.ceil(g.count/400));
+  g.nails.forEach((n,i)=>{ if(i%step) return; ctx.beginPath(); ctx.arc(bx+n[0]*sc, bx+n[1]*sc, 1.6, 0, 7); ctx.fill(); });
+
+  // generator map
+  const mp = buildMaps(s, g), mc = $('cvMap');
+  mc.width = mp.W; mc.height = mp.H;
+  const mctx = mc.getContext('2d'), out = mctx.createImageData(mp.W, mp.H);
+  const pal = mp.threads.map(t=>[parseInt(t.hex.slice(1,3),16),parseInt(t.hex.slice(3,5),16),parseInt(t.hex.slice(5,7),16)]);
+  const add = mp.blend==='lighter', over = mp.blend==='source-over', bc = hex2rgb(mp.board);
+  for (let i=0;i<mp.W*mp.H;i++){
+    let r=add?0:over?bc[0]:255, gg=add?0:over?bc[1]:255, b=add?0:over?bc[2]:255;
+    mp.maps.forEach((m,c)=>{
+      const v = Math.max(0,Math.min(1,m[i])), [tr,tg,tb]=pal[c];
+      if (over){ r+=(tr-r)*v; gg+=(tg-gg)*v; b+=(tb-b)*v; }
+      else if (add){ r+=tr*v; gg+=tg*v; b+=tb*v; }
+      else { r*=1-v*(1-tr/255); gg*=1-v*(1-tg/255); b*=1-v*(1-tb/255); }
+    });
+    out.data[i*4]=r; out.data[i*4+1]=gg; out.data[i*4+2]=b; out.data[i*4+3]=255;
+  }
+  mctx.putImageData(out,0,0);
+  mc.style.background = mp.board;
+}
+
+/* ================= Generation ================= */
+const WEIGHTS = [0, .035, .055, .08, .11, .15], WEIGHT_NAMES = ['', 'Very fine','Fine','Medium','Bold','Very bold'];
+function generate(){
+  if (!img) return;
+  const s = getSettings(), g = geometry(s);
+  if (!g) return toast('Check board size');
+  if (g.count < 20) return toast('Too few nails — reduce spacing or enlarge board');
+  const mp = buildMaps(s, g);
+  const mass = mp.maps.map(m=>{ let t=0; for (let i=0;i<m.length;i++) t+=Math.max(0,m[i]); return t; });
+  const tot = mass.reduce((a,b)=>a+b,0) || 1;
+  const counts = mass.map(v=>Math.max(1, Math.round(s.lines*v/tot)));
+  const nx = new Float32Array(g.count), ny = new Float32Array(g.count), edge = new Uint8Array(g.count);
+  g.nails.forEach((n,i)=>{ nx[i]=Math.min(mp.W-1, n[0]*mp.sc); ny[i]=Math.min(mp.H-1, n[1]*mp.sc); edge[i]=n[2]; });
+  // scale line strength with resolution vs nail density
+  const strength = WEIGHTS[s.weight];
+
+  if (worker) worker.terminate();
+  worker = new Worker(URL.createObjectURL(new Blob([$('workerSrc').textContent], {type:'text/javascript'})));
+  setBusy(true);
+  const t0 = performance.now();
+  worker.onmessage = e=>{
+    const d = e.data;
+    if (d.type==='progress'){
+      $('prog').firstElementChild.style.width = (d.p*100).toFixed(1)+'%';
+      $('status').textContent = `Calculating thread path… ${Math.round(d.p*100)}% (${mp.threads[d.color].name})`;
+    } else if (d.type==='done'){
+      worker.terminate(); worker = null; setBusy(false);
+      const secs = ((performance.now()-t0)/1000).toFixed(1);
+      result = {
+        name: (img._name || 'Template').replace(/\.[^.]+$/,''),
+        createdAt: Date.now(), settings: s,
+        board: mp.board, blend: mp.blend,
+        colors: mp.threads.map((t,i)=>({name:t.name, hex:t.hex, seq: Array.from(d.seqs[i])})),
+        progress: 0
+      };
+      currentTplId = null;
+      onResult();
+      $('status').textContent = `Done in ${secs}s — ${fmt(totalLines(result))} lines.`;
+    }
+  };
+  worker.postMessage({W:mp.W, H:mp.H, nx, ny, edge, gap:s.gap, strength, counts, maps:mp.maps}, mp.maps.map(m=>m.buffer));
+}
+function setBusy(b){
+  $('btnGen').classList.toggle('hidden', b); $('btnCancel').classList.toggle('hidden', !b);
+  $('prog').style.display = b ? 'block' : 'none'; $('prog').firstElementChild.style.width='0';
+}
+$('btnCancel').onclick = ()=>{ if(worker){worker.terminate(); worker=null;} setBusy(false); $('status').textContent='Cancelled.'; };
+$('btnGen').onclick = generate;
+
+function totalLines(r){ return r.colors.reduce((a,c)=>a+c.seq.length-1,0); }
+function threadLengthCm(r, g){
+  return r.colors.map(c=>{ let L=0; for(let i=1;i<c.seq.length;i++){ const a=g.nails[c.seq[i-1]], b=g.nails[c.seq[i]]; L+=Math.hypot(a[0]-b[0],a[1]-b[1]); } return L; });
+}
+
+/* ================= Results ================= */
+function onResult(){
+  document.querySelectorAll('#tabs button').forEach(b=>b.disabled=false);
+  const g = geometry(result.settings);
+  result._geom = g;
+  // flatten weave steps
+  const groups=[], ks=[]; result.colors.forEach((c,gi)=>{ for(let k=1;k<c.seq.length;k++){ groups.push(gi); ks.push(k); } });
+  result._g = groups; result._k = ks;
+  $('alpha').value = result.settings.mode==='color' ? 22 : (result.settings.mode==='mono'?16:20);
+  $('vAlpha').textContent = $('alpha').value+'%';
+  renderPreview(); renderStats(); stepsColor=0; stepsPage=0; renderSteps(); initWeave();
+  showTab('preview');
+}
+
+function renderBoard(cv, r, uptoStep, maxPx){
+  const g = r._geom, sc = (maxPx||900)/Math.max(g.ow,g.oh), b = BORDER*sc;
+  cv.width = Math.round(g.ow*sc); cv.height = Math.round(g.oh*sc);
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.fillStyle = r.board;
+  if (r.settings.shape==='circle'){ ctx.beginPath(); ctx.arc(cv.width/2, cv.height/2, cv.width/2, 0, 7); ctx.fill(); }
+  else ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.save(); ctx.globalCompositeOperation = r.blend; ctx.globalAlpha = +$('alpha').value/100;
+  ctx.lineWidth = Math.max(.6, sc*0.06);
+  let drawn = 0; const limit = uptoStep==null ? Infinity : uptoStep;
+  outer: for (const c of r.colors){
+    ctx.strokeStyle = c.hex;
+    for (let i=1;i<c.seq.length;i++){
+      if (drawn >= limit) break outer;
+      const p=g.nails[c.seq[i-1]], q=g.nails[c.seq[i]];
+      ctx.beginPath(); ctx.moveTo(b+p[0]*sc, b+p[1]*sc); ctx.lineTo(b+q[0]*sc, b+q[1]*sc); ctx.stroke();
+      drawn++;
+    }
+  }
+  ctx.restore();
+  return {ctx, sc, b, g};
+}
+function drawNails(info, color){
+  if (!$('showNails').checked) return;
+  const {ctx,sc,b,g} = info; ctx.fillStyle = color || '#b07a2a';
+  const rad = Math.max(1, Math.min(3, sc*0.08));
+  g.nails.forEach(n=>{ ctx.beginPath(); ctx.arc(b+n[0]*sc, b+n[1]*sc, rad, 0, 7); ctx.fill(); });
+}
+function renderPreview(){ const info = renderBoard($('cvPreview'), result); drawNails(info); }
+
+function renderStats(){
+  const s = result.settings, g = result._geom, lens = threadLengthCm(result, g);
+  const shape = s.shape==='circle' ? `Circle Ø${s.diam} cm` : s.shape==='square' ? `Square ${s.size}×${s.size} cm` : `Rectangle ${s.w}×${s.h} cm`;
+  const mode = s.mode==='mono'?'Monochrome':s.mode==='grey'?'Greyscale':'Color ('+(s.palette==='custom'?'custom threads':s.palette.toUpperCase())+')';
+  $('statList').innerHTML = [
+    ['Board', shape], ['Nails', fmt(g.count)+' @ '+s.spacing+' cm'], ['Mode', mode],
+    ['Total lines', fmt(totalLines(result))], ['Min gap', s.gap+' nails'],
+    ...result.colors.map((c,i)=>[`<i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${c.hex};margin-right:6px"></i>${c.name} thread`, `${fmt(c.seq.length-1)} lines · ~${fmt(Math.round(lens[i]/100))} m`])
+  ].map(([a,b])=>`<li><span>${a}</span><span>${b}</span></li>`).join('');
+}
+$('alpha').oninput = ()=>{ $('vAlpha').textContent=$('alpha').value+'%'; if(result){ renderPreview(); weaveFull(); } };
+$('showNails').onchange = ()=>{ if(result){ renderPreview(); weaveFull(); } };
+
+/* ---------- Instructions pane ---------- */
+let stepsColor = 0, stepsPage = 0; const PER_PAGE = 300;
+function renderSteps(){
+  $('colorChips').innerHTML = result.colors.map((c,i)=>`<span class="chip ${i===stepsColor?'on':''}" data-i="${i}"><i style="background:${c.hex}"></i>${c.name} · ${fmt(c.seq.length-1)} lines</span>`).join('');
+  const c = result.colors[stepsColor], total = c.seq.length-1, pages = Math.max(1, Math.ceil(total/PER_PAGE));
+  stepsPage = Math.min(stepsPage, pages-1);
+  $('stepsInfo').innerHTML = `Start the <b>${c.name}</b> thread at nail <b>${c.seq[0]+1}</b>, then wrap to each nail in order. Nail 1 is at the ${result.settings.shape==='circle'?'top':'top‑left corner'}; numbering runs clockwise.`;
+  let h = '';
+  for (let k = stepsPage*PER_PAGE+1; k <= Math.min(total, (stepsPage+1)*PER_PAGE); k++) h += `<div><span>${k}.</span>${c.seq[k-1]+1} → <b>${c.seq[k]+1}</b></div>`;
+  $('stepsGrid').innerHTML = h;
+  $('pgInfo').textContent = `Page ${stepsPage+1} of ${pages}`;
+  $('pgPrev').disabled = stepsPage===0; $('pgNext').disabled = stepsPage>=pages-1;
+}
+$('colorChips').onclick = e=>{ const c=e.target.closest('.chip'); if(!c) return; stepsColor=+c.dataset.i; stepsPage=0; renderSteps(); };
+$('pgPrev').onclick = ()=>{ stepsPage--; renderSteps(); };
+$('pgNext').onclick = ()=>{ stepsPage++; renderSteps(); };
+
+/* ---------- Weave mode ---------- */
+let wPos = 0, wBase = null, wInfo = null, wTimer = null;
+function initWeave(){
+  const T = result._g.length;
+  $('wSeek').max = T; wPos = Math.min(result.progress||0, T);
+  weaveFull();
+}
+function weaveFull(){
+  if (!result) return;
+  wBase = document.createElement('canvas');
+  wInfo = renderBoard(wBase, result, wPos, 760);
+  weaveShow();
+}
+function weaveAdvance(){
+  // draw the single new line onto base canvas
+  const gi = result._g[wPos-1], k = result._k[wPos-1], c = result.colors[gi], {ctx,sc,b,g} = wInfo;
+  ctx.save(); ctx.globalCompositeOperation = result.blend; ctx.globalAlpha = +$('alpha').value/100; ctx.strokeStyle = c.hex; ctx.lineWidth = Math.max(.6, sc*0.06);
+  const p=g.nails[c.seq[k-1]], q=g.nails[c.seq[k]];
+  ctx.beginPath(); ctx.moveTo(b+p[0]*sc,b+p[1]*sc); ctx.lineTo(b+q[0]*sc,b+q[1]*sc); ctx.stroke(); ctx.restore();
+}
+function weaveShow(){
+  const cv = $('cvWeave'); cv.width = wBase.width; cv.height = wBase.height;
+  const ctx = cv.getContext('2d'); ctx.drawImage(wBase,0,0);
+  const info = {...wInfo, ctx}; drawNails(info, '#7a5a2a');
+  const T = result._g.length;
+  $('wSeek').value = wPos; $('wStepLbl').textContent = `${fmt(wPos)} / ${fmt(T)}`;
+  if (wPos >= T){ $('wColor').textContent='Finished'; $('wNail').textContent='🎉'; $('wFrom').textContent='All lines woven. Tie off the thread.'; $('wNext').innerHTML=''; stopPlay(); return; }
+  const gi = result._g[wPos], k = result._k[wPos], c = result.colors[gi], {sc,b,g} = wInfo;
+  const p=g.nails[c.seq[k-1]], q=g.nails[c.seq[k]];
+  ctx.save(); ctx.strokeStyle='#e8a23a'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(b+p[0]*sc,b+p[1]*sc); ctx.lineTo(b+q[0]*sc,b+q[1]*sc); ctx.stroke();
+  ctx.fillStyle='#e8a23a'; ctx.beginPath(); ctx.arc(b+q[0]*sc,b+q[1]*sc,7,0,7); ctx.fill(); ctx.restore();
+  $('wColor').innerHTML = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${c.hex};margin-right:6px"></span>${c.name} thread · line ${fmt(k)} of ${fmt(c.seq.length-1)}`;
+  $('wNail').textContent = c.seq[k]+1;
+  $('wFrom').textContent = k===1 ? `Start: tie thread at nail ${c.seq[0]+1}` : `from nail ${c.seq[k-1]+1}`;
+  $('wNext').innerHTML = c.seq.slice(k+1, k+9).map(n=>`<span>${n+1}</span>`).join('');
+}
+function speak(){
+  if (!$('voice').checked || !('speechSynthesis' in window) || wPos >= result._g.length) return;
+  const c = result.colors[result._g[wPos]], n = c.seq[result._k[wPos]]+1;
+  speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(String(n)));
+}
+function wGo(to){
+  const T = result._g.length; to = Math.max(0, Math.min(T, to));
+  if (to === wPos+1){ wPos = to; weaveAdvance(); weaveShow(); }
+  else { wPos = to; weaveFull(); }
+  result.progress = wPos; saveProgress(); speak();
+}
+function stopPlay(){ clearInterval(wTimer); wTimer=null; $('wPlay').textContent='▶ Auto‑play'; }
+$('wPlay').onclick = ()=>{
+  if (wTimer) return stopPlay();
+  $('wPlay').textContent='⏸ Pause';
+  speak(); wTimer = setInterval(()=>wGo(wPos+1), +$('speed').value*1000);
+};
+$('speed').oninput = ()=>{ $('vSpeed').textContent=$('speed').value+' s/step'; if(wTimer){ stopPlay(); $('wPlay').click(); } };
+$('wPrev').onclick = ()=>wGo(wPos-1);
+$('wNextBtn').onclick = ()=>wGo(wPos+1);
+$('wSeek').oninput = ()=>{ wPos = +$('wSeek').value; weaveFull(); result.progress=wPos; saveProgress(); };
+document.addEventListener('keydown', e=>{
+  if (!$('pane-weave').classList.contains('on') || e.target.matches('input,select')) return;
+  if (e.key===' '||e.key==='ArrowRight'){ e.preventDefault(); wGo(wPos+1); }
+  else if (e.key==='ArrowLeft'){ e.preventDefault(); wGo(wPos-1); }
+  else if (e.key.toLowerCase()==='p') $('wPlay').click();
+});
+
+/* ================= Exports ================= */
+function describe(r){
+  const s = r.settings, g = r._geom;
+  const shape = s.shape==='circle' ? `Circle, diameter ${s.diam} cm` : s.shape==='square' ? `Square, ${s.size} x ${s.size} cm` : `Rectangle, ${s.w} x ${s.h} cm`;
+  return { shape, nails: g.count, start: s.shape==='circle' ? 'top centre' : 'top-left corner' };
+}
+function instructionsText(r){
+  const d = describe(r), lens = threadLengthCm(r, r._geom);
+  let t = `STRINGORA – STRING ART TEMPLATE\n${'='.repeat(40)}\nName: ${r.name}\nBoard: ${d.shape}\nNails: ${d.nails} (spacing ${r.settings.spacing} cm, ${BORDER} cm border)\nNail 1 is at the ${d.start}; numbers run clockwise.\nTotal lines: ${totalLines(r)}\n\n`;
+  r.colors.forEach((c,i)=>{
+    t += `\n${'-'.repeat(40)}\n${c.name.toUpperCase()} THREAD – ${c.seq.length-1} lines, approx. ${Math.round(lens[i]/100)} m\n${'-'.repeat(40)}\nStart: tie thread on nail ${c.seq[0]+1}\n\n`;
+    for (let k=1;k<c.seq.length;k++) t += `${String(k).padStart(5)}. ${c.seq[k]+1}\n`;
+  });
+  return t;
+}
+$('btnTxt').onclick = ()=>download(`${result.name} - instructions.txt`, instructionsText(result), 'text/plain');
+$('btnPrint').onclick = ()=>{
+  const d = describe(result), w = window.open('', '_blank');
+  if (!w) return toast('Allow pop-ups to print');
+  let body = '';
+  result.colors.forEach(c=>{
+    body += `<h2>${c.name} thread — ${c.seq.length-1} lines</h2><p>Start: tie thread on nail <b>${c.seq[0]+1}</b></p><div class="g">`;
+    for (let k=1;k<c.seq.length;k++) body += `<span><i>${k}</i>${c.seq[k]+1}</span>`;
+    body += '</div>';
+  });
+  w.document.write(`<!DOCTYPE html><html><head><title>${result.name} – Stringora</title><style>
+    body{font-family:Arial,sans-serif;margin:24px;color:#111}h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:24px 0 4px;page-break-after:avoid}p{margin:2px 0 10px;font-size:13px}
+    .g{display:grid;grid-template-columns:repeat(10,1fr);gap:2px}.g span{border:1px solid #ccc;padding:3px 4px;font-size:14px;font-weight:bold}.g i{font-style:normal;font-weight:normal;color:#888;font-size:9px;margin-right:4px}
+  </style></head><body><h1>${result.name}</h1><p>${d.shape} · ${d.nails} nails · spacing ${result.settings.spacing} cm · Nail 1 at ${d.start}, clockwise</p>${body}</body></html>`);
+  w.document.close(); setTimeout(()=>w.print(), 400);
+};
+$('btnSvg').onclick = ()=>{
+  const g = result._geom, s = result.settings, b = BORDER;
+  const fs = Math.min(0.35, s.spacing*0.7);
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${g.ow}cm" height="${g.oh}cm" viewBox="0 0 ${g.ow} ${g.oh}">`;
+  svg += s.shape==='circle' ? `<circle cx="${g.ow/2}" cy="${g.oh/2}" r="${g.ow/2-0.01}" fill="none" stroke="#999" stroke-width="0.02"/>` : `<rect x="0.01" y="0.01" width="${g.ow-0.02}" height="${g.oh-0.02}" fill="none" stroke="#999" stroke-width="0.02"/>`;
+  const cx = b+g.iw/2, cy = b+g.ih/2;
+  g.nails.forEach((n,i)=>{
+    const x=b+n[0], y=b+n[1];
+    svg += `<circle cx="${x.toFixed(3)}" cy="${y.toFixed(3)}" r="0.05" fill="#000"/>`;
+    const dx=x-cx, dy=y-cy, L=Math.hypot(dx,dy)||1, tx=x+dx/L*0.5, ty=y+dy/L*0.5;
+    svg += `<text x="${tx.toFixed(3)}" y="${ty.toFixed(3)}" font-size="${fs}" font-family="Arial" text-anchor="middle" dominant-baseline="middle">${i+1}</text>`;
+  });
+  svg += `<text x="${g.ow/2}" y="${g.oh/2}" font-size="0.6" font-family="Arial" text-anchor="middle" fill="#bbb">${result.name} · ${g.count} nails · print at 100%</text></svg>`;
+  download(`${result.name} - nail layout.svg`, svg, 'image/svg+xml');
+  toast('Print at 100% scale (tile across pages for large boards)');
+};
+$('btnPng').onclick = ()=>{
+  const cv = document.createElement('canvas'); renderBoard(cv, result, null, 2000);
+  cv.toBlob(b=>download(`${result.name} - preview.png`, b));
+};
+$('btnShare').onclick = async ()=>{
+  const file = new File([instructionsText(result)], `${result.name} - instructions.txt`, {type:'text/plain'});
+  if (navigator.canShare && navigator.canShare({files:[file]})){
+    try { await navigator.share({files:[file], title: result.name+' – Stringora'}); } catch(e){}
+  } else { download(file.name, file); toast('Sharing not supported here — downloaded instead'); }
+};
+
+/* ================= My Templates (localStorage) ================= */
+const IDX = 'gs_templates';
+function tplIndex(){ try { return JSON.parse(localStorage.getItem(IDX)||'[]'); } catch(e){ return []; } }
+function setIndex(a){ localStorage.setItem(IDX, JSON.stringify(a)); }
+function thumb(){ const cv=document.createElement('canvas'); renderBoard(cv, result, null, 320); return cv.toDataURL('image/jpeg', .8); }
+$('btnSave').onclick = ()=>{
+  const name = prompt('Template name', result.name); if (name===null) return;
+  result.name = name.trim() || result.name;
+  const id = currentTplId || ('t'+Date.now());
+  const data = { name:result.name, createdAt:result.createdAt, settings:result.settings, board:result.board, blend:result.blend,
+    colors: result.colors.map(c=>({name:c.name, hex:c.hex, seq:c.seq})), progress: result.progress||0 };
+  try {
+    localStorage.setItem('gs_t_'+id, JSON.stringify(data));
+    const idx = tplIndex().filter(t=>t.id!==id);
+    idx.unshift({id, name:data.name, createdAt:data.createdAt, lines: totalLines(result), nails: result._geom.count, thumb: thumb()});
+    setIndex(idx); currentTplId = id; toast('Saved to My Templates');
+  } catch(e){ toast('Browser storage is full — delete an old template'); }
+};
+function saveProgress(){
+  if (!currentTplId) return;
+  try { const k='gs_t_'+currentTplId, d=JSON.parse(localStorage.getItem(k)); d.progress=result.progress; localStorage.setItem(k, JSON.stringify(d)); } catch(e){}
+}
+function openTemplates(){
+  const idx = tplIndex();
+  $('tplList').innerHTML = idx.length ? idx.map(t=>`<div class="tpl"><img src="${t.thumb}" alt=""><div class="b"><strong>${t.name.replace(/</g,'&lt;')}</strong><small>${new Date(t.createdAt).toLocaleDateString()} · ${fmt(t.nails)} nails · ${fmt(t.lines)} lines</small>
+      <div class="acts"><button class="btn sm primary" data-a="open" data-id="${t.id}">Open</button><button class="btn sm" data-a="txt" data-id="${t.id}">⬇ .txt</button><button class="btn sm danger" data-a="del" data-id="${t.id}">Delete</button></div></div></div>`).join('')
+    : '<p style="color:var(--muted);grid-column:1/-1;padding:30px 0;text-align:center">No templates yet. Generate one and press “Save to My Templates”.</p>';
+  $('tplModal').classList.add('on');
+}
+function loadTpl(id){
+  const d = JSON.parse(localStorage.getItem('gs_t_'+id)); if (!d) return null;
+  return d;
+}
+$('tplList').onclick = e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  const id = b.dataset.id;
+  if (b.dataset.a==='del'){
+    if (!confirm('Delete this template?')) return;
+    localStorage.removeItem('gs_t_'+id); setIndex(tplIndex().filter(t=>t.id!==id)); if(currentTplId===id) currentTplId=null; openTemplates(); return;
+  }
+  const d = loadTpl(id); if (!d) return toast('Template not found');
+  if (b.dataset.a==='txt'){ d._geom = geometry(d.settings); download(`${d.name} - instructions.txt`, instructionsText(d), 'text/plain'); return; }
+  result = d; currentTplId = id; applySettings(d.settings);
+  $('tplModal').classList.remove('on'); onResult();
+  if (d.progress) { showTab('weave'); toast(`Resuming at step ${fmt(d.progress)}`); }
+};
+$('btnTemplates').onclick = openTemplates;
+$('tplClose').onclick = ()=>$('tplModal').classList.remove('on');
+$('tplModal').onclick = e=>{ if(e.target.id==='tplModal') $('tplModal').classList.remove('on'); };
+
+function applySettings(s){
+  setSeg('shapeSeg', s.shape); setSeg('modeSeg', s.mode);
+  ['diam','size','spacing','thresh','style','palette','lines','gap','weight'].forEach(k=>{ if(s[k]!=null) $(k).value = s[k]; });
+  $('bw').value = s.w; $('bh').value = s.h;
+  Object.assign(threadOn, s.threads||{});
+  if (s.custom){ custom.board=s.custom.board; custom.colors=s.custom.colors.slice(); custom.picked=true; }
+  syncLabels(); updateModeUI(); updateBoardInfo();
+}
+
+/* ================= Tabs / inputs ================= */
+function showTab(t){
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on', b.dataset.t===t));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on', p.id==='pane-'+t));
+  if (t!=='weave') stopPlay();
+}
+$('tabs').onclick = e=>{ const b=e.target.closest('button'); if(b && !b.disabled) showTab(b.dataset.t); };
+
+function syncLabels(){
+  $('vZoom').textContent = (+$('zoom').value).toFixed(2)+'×';
+  $('vBri').textContent = $('bri').value; $('vCon').textContent = $('con').value;
+  $('vThr').textContent = $('thresh').value+'%';
+  $('vLines').textContent = fmt(+$('lines').value);
+  $('vGap').textContent = $('gap').value+' nails';
+  $('vWeight').textContent = WEIGHT_NAMES[$('weight').value];
+}
+let rafPending = false;
+function liveRedraw(){ syncLabels(); if (rafPending) return; rafPending = true; requestAnimationFrame(()=>{ rafPending=false; drawSource(); }); }
+['zoom','offX','offY','bri','con','thresh'].forEach(id=>$(id).addEventListener('input', liveRedraw));
+['lines','gap','weight'].forEach(id=>$(id).addEventListener('input', syncLabels));
+['diam','size','bw','bh','spacing'].forEach(id=>$(id).addEventListener('input', updateBoardInfo));
+$('style').onchange = drawSource;
+$('palette').onchange = updateModeUI;
+bindSeg('shapeSeg', updateBoardInfo);
+bindSeg('modeSeg', m=>{ if (m==='color' && +$('lines').value < 6000) $('lines').value = 8000; syncLabels(); updateModeUI(); });
+
+/* ================= Image loading ================= */
+function loadFile(f){
+  if (!f || !f.type.startsWith('image/')) return toast('Please choose an image file');
+  const url = URL.createObjectURL(f), im = new Image();
+  im.onload = ()=>{
+    img = im; img._name = f.name; custom.picked = false;
+    $('photoEmpty').classList.add('hidden'); $('photoStage').classList.remove('hidden'); $('photoAdj').classList.remove('hidden');
+    $('btnGen').disabled = false; $('status').textContent = 'Adjust the crop, then press Generate.';
+    $('zoom').value=1; $('offX').value=0; $('offY').value=0; syncLabels();
+    showTab('photo'); if (segVal('modeSeg')==='color' && $('palette').value==='custom') autoPick(); drawSource();
+  };
+  im.onerror = ()=>toast('Could not read that image');
+  im.src = url;
+}
+$('file').onchange = e=>loadFile(e.target.files[0]);
+const drop = $('drop');
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev, e=>{ e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev, e=>{ e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e=>loadFile(e.dataTransfer.files[0]));
+document.addEventListener('paste', e=>{ const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/')); if(it) loadFile(it.getAsFile()); });
+
+/* init */
+syncLabels(); updateModeUI(); updateBoardInfo();
+</script>
+</body>
+</html>

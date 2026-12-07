@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stringora – Photo to String Art Templates</title>
+<meta name="description" content="Stringora turns your photos into string art weaving templates with a nail-by-nail thread sequence. Monochrome, greyscale and colour modes. Works offline.">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+<meta property="og:title" content="Stringora – Photo to String Art">
+<meta property="og:description" content="Transform your photos into stunning string art weaving templates instantly.">
+<meta property="og:image" content="assets/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0f0d0b; --bg2:#181512; --card:#1f1b17; --line:#2e2822;
+    --ink:#f4ede4; --muted:#b3a899; --accent:#e8a23a; --accent2:#d4553f;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+  a{color:inherit}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+  h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:700;line-height:1.15}
+
+  /* nav */
+  nav{position:sticky;top:0;z-index:10;background:rgba(15,13,11,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:600;text-decoration:none}
+  .brand img{width:34px;height:34px;border-radius:9px}
+  nav ul{display:flex;gap:28px;list-style:none}
+  nav ul a{text-decoration:none;color:var(--muted);font-size:.95rem}
+  nav ul a:hover{color:var(--ink)}
+  @media(max-width:720px){nav ul{display:none}}
+
+  /* buttons */
+  .btn{display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:12px;font-weight:600;text-decoration:none;transition:transform .15s,box-shadow .15s}
+  .btn:hover{transform:translateY(-2px)}
+  .btn-primary{background:var(--accent);color:#1a1209;box-shadow:0 8px 24px rgba(232,162,58,.25)}
+  .btn-ghost{border:1px solid var(--line);color:var(--ink)}
+  .btn svg{width:20px;height:20px}
+
+  /* hero */
+  .hero{padding:72px 0 56px}
+  .hero .wrap{display:grid;grid-template-columns:1.1fr 1fr;gap:48px;align-items:center}
+  .eyebrow{display:inline-block;font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:18px}
+  .hero h1{font-size:clamp(2.4rem,5vw,3.8rem);margin-bottom:20px}
+  .hero h1 em{font-style:normal;color:var(--accent)}
+  .hero p.lead{font-size:1.15rem;color:var(--muted);max-width:520px;margin-bottom:32px}
+  .cta{display:flex;gap:14px;flex-wrap:wrap}
+  .meta{display:flex;gap:28px;margin-top:36px;flex-wrap:wrap}
+  .meta div{font-size:.85rem;color:var(--muted)}
+  .meta strong{display:block;font-size:1.25rem;color:var(--ink);font-family:Fraunces,serif}
+  .canvas-box{position:relative;aspect-ratio:1;max-width:460px;width:100%;justify-self:center}
+  #art{width:100%;height:100%;display:block}
+  @media(max-width:860px){.hero .wrap{grid-template-columns:1fr}.canvas-box{max-width:360px}}
+
+  section{padding:80px 0}
+  .section-head{max-width:640px;margin-bottom:44px}
+  .section-head h2{font-size:clamp(1.9rem,3.5vw,2.6rem);margin-bottom:12px}
+  .section-head p{color:var(--muted)}
+
+  /* screenshots */
+  .shots{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:16px}
+  .shots img{height:300px;width:auto;border-radius:14px;border:1px solid var(--line);scroll-snap-align:start;flex-shrink:0;background:var(--card);cursor:zoom-in}
+  .shots::-webkit-scrollbar{height:8px}
+  .shots::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
+
+  /* how it works */
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;counter-reset:s}
+  .step{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px}
+  .step::before{counter-increment:s;content:"0" counter(s);font-family:Fraunces,serif;font-size:1.6rem;color:var(--accent);display:block;margin-bottom:12px}
+  .step h3{font-size:1.15rem;margin-bottom:8px}
+  .step p{color:var(--muted);font-size:.95rem}
+  @media(max-width:900px){.steps{grid-template-columns:1fr 1fr}}
+  @media(max-width:520px){.steps{grid-template-columns:1fr}}
+
+  /* features */
+  .alt{background:var(--bg2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .features{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  .feat{padding:26px;border-radius:16px;border:1px solid var(--line);background:var(--card)}
+  .feat .ic{width:42px;height:42px;border-radius:10px;background:rgba(232,162,58,.12);color:var(--accent);display:grid;place-items:center;margin-bottom:16px}
+  .feat .ic svg{width:22px;height:22px}
+  .feat h3{font-size:1.1rem;margin-bottom:8px}
+  .feat p{color:var(--muted);font-size:.95rem}
+  @media(max-width:900px){.features{grid-template-columns:1fr 1fr}}
+  @media(max-width:560px){.features{grid-template-columns:1fr}}
+
+  /* info */
+  .info{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px}
+  .panel h3{font-size:1.25rem;margin-bottom:14px}
+  .panel ul{list-style:none}
+  .panel li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line);font-size:.95rem}
+  .panel li:last-child{border:none}
+  .panel li span:first-child{color:var(--muted)}
+  .panel p{color:var(--muted)}
+  .badge{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(120,200,140,.1);color:#9fdcae;font-size:.85rem;margin:4px 6px 4px 0}
+  @media(max-width:760px){.info{grid-template-columns:1fr}}
+
+  /* final cta */
+  .final{text-align:center}
+  .final h2{font-size:clamp(2rem,4vw,3rem);margin-bottom:14px}
+  .final p{color:var(--muted);margin-bottom:30px}
+  .final .cta{justify-content:center}
+
+  footer{border-top:1px solid var(--line);padding:36px 0;color:var(--muted);font-size:.9rem}
+  footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px}
+  footer a{color:var(--muted);text-decoration:none;margin-left:20px}
+  footer a:hover{color:var(--ink)}
+
+  /* lightbox */
+  .lb{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:50;padding:24px;cursor:zoom-out}
+  .lb.open{display:flex}
+  .lb img{max-width:100%;max-height:90vh;border-radius:12px}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#">
+      <img src="assets/icon.svg" alt="Stringora logo">
+      <span>String<span style="color:var(--accent)">ora</span></span>
+    </a>
+    <ul>
+      <li><a href="#screens">Screens</a></li>
+      <li><a href="#how">How it works</a></li>
+      <li><a href="#features">Features</a></li>
+      <li><a href="#info">Info</a></li>
+      <li><a href="studio.html" style="color:var(--accent)">Try it online</a></li>
+    </ul>
+    <a class="btn btn-primary" style="padding:10px 16px" href="https://play.google.com/store/apps/details?id=com.geniecrafts.geniestrings" target="_blank" rel="noopener">Get the app</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow">String art, made simple</span>
+      <h1>Turn any photo into a <em>string art</em> template.</h1>
+      <p class="lead">Transform your photos into stunning string art weaving templates instantly. Stringora calculates the exact nail-by-nail thread sequence for your physical board — right on your phone.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://play.google.com/store/apps/details?id=com.geniecrafts.geniestrings" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.6 1.8 13.8 12 3.6 22.2c-.4-.2-.6-.6-.6-1.1V2.9c0-.5.2-.9.6-1.1Zm11.3 11.3 2.6 2.6-11.6 6.6 9-9.2Zm3.9-4 3 1.7c.8.5.8 1.6 0 2.1l-3 1.7-2.8-2.6 2.8-2.9ZM5.9 1.7l11.6 6.6-2.6 2.6-9-9.2Z"/></svg>
+          Get it on Google Play
+        </a>
+        <a class="btn btn-ghost" href="studio.html">✨ Try it in your browser</a>
+      </div>
+      <div class="meta">
+        <div><strong>500+</strong>Downloads</div>
+        <div><strong>3+</strong>Rated for</div>
+        <div><strong>Offline</strong>On-device rendering</div>
+        <div><strong>Web + Android</strong>Use it anywhere</div>
+      </div>
+    </div>
+    <div class="canvas-box"><canvas id="art" aria-label="Animated string art"></canvas></div>
+  </div>
+</header>
+
+<section id="screens">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>A look inside</h2>
+      <p>From photo to finished weaving plan — scroll through the app.</p>
+    </div>
+    <div class="shots" id="shots"></div>
+  </div>
+</section>
+
+<section id="how" class="alt">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>How it works</h2>
+      <p>Four steps from your camera roll to a thread-ready board.</p>
+    </div>
+    <div class="steps">
+      <div class="step"><h3>Pick a photo</h3><p>Load any portrait or image from your gallery.</p></div>
+      <div class="step"><h3>Set up your board</h3><p>Choose shape, size, nail spacing and thread colours.</p></div>
+      <div class="step"><h3>Generate</h3><p>The app computes the full thread path on your device — no internet needed.</p></div>
+      <div class="step"><h3>Export &amp; weave</h3><p>Get step-by-step instructions you can follow without staring at a screen.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Everything you need to weave</h2>
+      <p>Precise controls for hobbyists and professional string artists alike.</p>
+    </div>
+    <div class="features">
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg></div><h3>Three portrait modes</h3><p>Monochrome, greyscale and full colour with CMYK and RGB palettes.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="7" r="4"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="15" width="18" height="6" rx="1"/></svg></div><h3>Three board shapes</h3><p>Circle, square or rectangle — whatever your frame is.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/><path d="M3 6h18M3 18h18"/></svg></div><h3>Automatic nail count</h3><p>Calculated from board size and nail spacing, with a 1.5 cm border buffer.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20 20 4M4 4l6 6M14 14l6 6"/></svg></div><h3>Weaving gap control</h3><p>Set a minimum gap between nails for cleaner, more balanced lines.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></div><h3>1,000 – 25,000 lines</h3><p>Dial in detail with a max-lines setting that fits your patience.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="9" r="4"/><circle cx="16" cy="9" r="4"/><circle cx="12" cy="15" r="4"/></svg></div><h3>Per-colour threads</h3><p>Pick exactly which thread colours go into each design.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></div><h3>Screen-free instructions</h3><p>Step-by-step export designed to follow at the board, hands busy.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></div><h3>Genie Reader companion</h3><p>Pair with the Genie Reader app to have instructions read aloud.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h6l2 3h8v13H4Z"/></svg></div><h3>My Templates</h3><p>Re-share or re-download any template you've completed.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="info" class="alt">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>App info</h2>
+    </div>
+    <div class="info">
+      <div class="panel">
+        <h3>Details</h3>
+        <ul>
+          <li><span>Developer</span><span>Genie Crafts</span></li>
+          <li><span>Category</span><span>Art &amp; Design</span></li>
+          <li><span>Downloads</span><span>500+</span></li>
+          <li><span>Content rating</span><span>Rated for 3+</span></li>
+          <li><span>Pricing</span><span>Free · per-template export purchase</span></li>
+          <li><span>Works offline</span><span>Yes</span></li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Data safety</h3>
+        <span class="badge">✓ No data collected</span>
+        <span class="badge">✓ No data shared with third parties</span>
+        <p style="margin-top:16px">All rendering happens on your device. Read the full <a href="https://geniecrafts.in/app-privacy-policy" target="_blank" rel="noopener">privacy policy</a>.</p>
+        <h3 style="margin-top:28px">What's new</h3>
+        <p>Fixed a mismatch where the nail count in a purchased layout could differ from the count shown on screen for the same dimensions.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <h2>Your next masterpiece is one photo away.</h2>
+    <p>Weave online with Stringora, or get the Genie Strings app on Android.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="https://play.google.com/store/apps/details?id=com.geniecrafts.geniestrings" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.6 1.8 13.8 12 3.6 22.2c-.4-.2-.6-.6-.6-1.1V2.9c0-.5.2-.9.6-1.1Zm11.3 11.3 2.6 2.6-11.6 6.6 9-9.2Zm3.9-4 3 1.7c.8.5.8 1.6 0 2.1l-3 1.7-2.8-2.6 2.8-2.9ZM5.9 1.7l11.6 6.6-2.6 2.6-9-9.2Z"/></svg>
+        Get it on Google Play
+      </a>
+      <a class="btn btn-ghost" href="studio.html">✨ Open Stringora Studio</a>
+      <a class="btn btn-ghost" href="mailto:crafts.genie@gmail.com">Contact us</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>© <span id="yr"></span> Stringora by Genie Crafts. All rights reserved.</span>
+    <span>
+      <a href="https://www.geniecrafts.in" target="_blank" rel="noopener">Website</a>
+      <a href="https://geniecrafts.in/app-privacy-policy" target="_blank" rel="noopener">Privacy</a>
+      <a href="mailto:crafts.genie@gmail.com">crafts.genie@gmail.com</a>
+    </span>
+  </div>
+</footer>
+
+<div class="lb" id="lb"><img alt=""></div>
+
+<script>
+  document.getElementById('yr').textContent = new Date().getFullYear();
+
+  // Screenshots (served from the Play listing's image CDN; swap for local files in /images if you prefer)
+  const ids = [
+    "H-Qm6i12TOT_Xoae7vPJjrdRHLxR8stZPL-gPYF_TYQ84ykyzyZCdDZ3iMrDDjFB84qnD2wXsrwmynWeXCmbdnY",
+    "Qk8lXPFDwaC6npZDuj062pMyUJBfCB5E2whhW_yI198zFhccsT0Cxwhp1HgpEwamI4O16xdgcEhJMO-o1n2hwg",
+    "QB-bTeETuoDxHokpwReKN3W7klQ7Gk3q2Fb1uCGl3kMRIUAFrE1wvIW3P3YEUND4z0trB38UdFA38gue5zjbHf4",
+    "EqS5lJiHu3wJfLHMSwVOhCW_Wx-ZcNbqEzLA4y6-3fbibwmYmO21Ie076B59Sq0hi39MCCObha3jJZloY4yh",
+    "WlUrg5Pzaf2v2DpSHZm78WPgNfDPQoDzioemGfrWRgF23NLvglOytcx480EAA-huSYl_JNWCsOVsdbQiUp3qTQ",
+    "FOrVhOXQ7g4OIuS1r-QsHSPTyNoX1EE0wyvTIozCor-uopmoN5Xg9yhbN4Zk9rNct_N-mVBw8llF9qOpML0kJw",
+    "LntAKcUcgWxtsRGeB1D7WC_DsoPmQF58JN_14TfwzIOUKtpXpw7LZ_dqIEHb9Hbk1KAcgQMtUl3JmYomVfM7",
+    "KPrcitNpokcOZkGME3oVx9-YDWJ0A4FB8ha5QcLYoxr0AeG2Q61DXB9Crj9h8iGZhOrlt-RmsvA3LWO4foXiYu4",
+    "t0_t9MQw31_XMVjZENFA1doiYadEdM1RKX14qpjmx7FaZ--keEgze2i1I3vQuR2Y6iSOCb9H0AtORMRyW2497g",
+    "gybNlC-vnwBg5YVh0FaBT1tUYDwkATd-iOfXqArR9LL2g5Wi1SrxKcvoQvn-RUmmL05AOl14fgp9tItDUaMa",
+    "143p68WolKYmPrs81JX9SY9MM0-_k8ikD4BD3GR2KOwnNTbhq8yGNMLOdXvyRyJBFst8INM7DgoG2Vf9Kgx70w",
+    "B_lqItIPqJbu1e1UuZQxt4jAsGusBQi5JSOPW678Wlrx3sg51_-G_7erCXRfJRkqCraAxCTbuWYzNHMKGzFc2Q",
+    "H2LMZO2hqq95hceurDd48WQ6UZJYonEWZfUoejVZCS0CLoaj2asLeWf_BYNc99O1aSPF-RGk31nBGtukYNjUqg",
+    "M68KYj9suQXak8N3ewdy5sUOIjnPe6juiwKAJp5ruvaOzMvOO9mGxUelVgxVEiBhA0ERhaeF-8m-DE7ALu5Usg",
+    "l4JqJSvp5JZBaflsQK6zR0XonrIOguXg4ZWxwo7c0FYMVPk1r7P-Clc8luw1_WPsp2NC-pXbpWi5QE6uljDKzg",
+    "ua0BO1qrOUe7JUAkEFJzW4lJh9yu8h_yhJzpS0bzwzZCrBEkuoRaZWEIAJHo6rVHEeor57iSNkllpqf-KKyT"
+  ];
+  const shots = document.getElementById('shots');
+  const lb = document.getElementById('lb'), lbImg = lb.querySelector('img');
+  ids.forEach((id, i) => {
+    const img = new Image();
+    img.loading = 'lazy';
+    img.alt = 'Genie Strings screenshot ' + (i + 1);
+    img.src = 'https://play-lh.googleusercontent.com/' + id + '=h600';
+    img.onclick = () => { lbImg.src = 'https://play-lh.googleusercontent.com/' + id + '=h1600'; lb.classList.add('open'); };
+    shots.appendChild(img);
+  });
+  lb.onclick = () => lb.classList.remove('open');
+
+  // Animated string art in the hero
+  (function(){
+    const c = document.getElementById('art'), ctx = c.getContext('2d');
+    const N = 180; let W, R, cx, cy, nails = [], cur = 0, k = 0;
+    const colors = ['rgba(232,162,58,.22)','rgba(212,85,63,.18)','rgba(244,237,228,.12)'];
+    function size(){
+      const s = c.getBoundingClientRect().width, d = window.devicePixelRatio || 1;
+      c.width = c.height = s * d; ctx.setTransform(d,0,0,d,0,0);
+      W = s; cx = cy = s/2; R = s/2 - 12;
+      nails = Array.from({length:N}, (_, i) => {
+        const a = i / N * Math.PI * 2 - Math.PI/2;
+        return [cx + R*Math.cos(a), cy + R*Math.sin(a)];
+      });
+      ctx.clearRect(0,0,W,W);
+      ctx.fillStyle = '#4a4036';
+      nails.forEach(([x,y]) => { ctx.beginPath(); ctx.arc(x,y,1.6,0,7); ctx.fill(); });
+      cur = 0; k = 0;
+    }
+    function step(){
+      for (let i = 0; i < 6; i++){
+        // cardioid-like pattern with a slowly shifting multiplier
+        const mult = 2 + Math.floor(k / N) % 5;
+        const from = cur % N, to = (from * mult + Math.floor(k / N) * 7) % N;
+        ctx.strokeStyle = colors[Math.floor(k / N) % colors.length];
+        ctx.lineWidth = .7;
+        ctx.beginPath(); ctx.moveTo(...nails[from]); ctx.lineTo(...nails[to]); ctx.stroke();
+        cur++; k++;
+        if (k > N * 5) { size(); return requestAnimationFrame(step); }
+      }
+      requestAnimationFrame(step);
+    }
+    window.addEventListener('resize', size);
+    size(); requestAnimationFrame(step);
+  })();
+</script>
+</body>
+</html>
