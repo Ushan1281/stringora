@@ -309,8 +309,63 @@ main{display:flex;flex-direction:column;min-width:0}
 
 <!-- ============ Worker: thread path solver ============ -->
 <script type="text/js-worker" id="workerSrc">
+function solveColor(d){
+  const W=d.W, H=d.H, nx=d.nx, ny=d.ny, N=nx.length, edge=d.edge, gap=d.gap, a=d.alpha;
+  const T=d.target, cols=d.cols, K=cols.length, n=W*H, S=1/65025, PEN=d.pen;
+  // current simulated board colour, starts as the bare board
+  const cur=new Float32Array(n*3); for(let i=0;i<n;i++){ cur[i*3]=d.board[0]; cur[i*3+1]=d.board[1]; cur[i*3+2]=d.board[2]; }
+  // G[c][p] = how much closer pixel p gets to the photo if thread c crosses it
+  const G=[]; for(let c=0;c<K;c++) G.push(new Float32Array(n));
+  function upd(p){
+    const r=cur[p*3], g=cur[p*3+1], b=cur[p*3+2], dr=T[p*3]-r, dg=T[p*3+1]-g, db=T[p*3+2]-b;
+    for(let c=0;c<K;c++){ const er=cols[c][0]-r, eg=cols[c][1]-g, eb=cols[c][2]-b;
+      G[c][p] = (2*a*(dr*er+dg*eg+db*eb) - a*a*(er*er+eg*eg+eb*eb))*S; }
+  }
+  for(let p=0;p<n;p++) upd(p);
+  const Wt=new Float32Array(n).fill(1), asg=d.assign, rank=new Int32Array(K+1); d.order.forEach((c,oi)=>rank[c+1]=oi);
+  function score(c,i,j){
+    const x0=nx[i], y0=ny[i], dx=nx[j]-x0, dy=ny[j]-y0, L=Math.max(Math.abs(dx),Math.abs(dy))|0;
+    if(L<2) return -1e9;
+    const sx=dx/L, sy=dy/L, g=G[c]; let x=x0+.5, y=y0+.5, s=0;
+    for(let k=0;k<=L;k++){ const v=g[(y|0)*W+(x|0)]; s+= (v>0 ? v : v*PEN)*Wt[(y|0)*W+(x|0)]; x+=sx; y+=sy; }
+    return s/(L+1);
+  }
+  const at=new Int32Array(K), prev=new Int32Array(K).fill(-1), used=[], seqs=[], best=[];
+  for(let c=0;c<K;c++){ at[c]=Math.floor(c*N/K); used.push(new Uint8Array(N*N)); seqs.push([at[c]]); best.push({j:-1,s:-1e9}); }
+  function full(c){
+    const i=at[c]; let bj=-1, bs=-1e9;
+    for(let j=0;j<N;j++){
+      if(j===i||j===prev[c]) continue;
+      let dist=Math.abs(j-i); dist=Math.min(dist,N-dist); if(dist<gap) continue;
+      if(edge[i]&edge[j]) continue; if(used[c][i*N+j]>1) continue;
+      const s=score(c,i,j); if(s>bs){bs=s;bj=j;}
+    }
+    best[c]={j:bj,s:bs};
+  }
+  // weave layer by layer in the real order (background colours first, details on top)
+  let lines=0, carry=0;
+  for(let oi=0; oi<d.order.length; oi++){
+    const c=d.order[oi]; let budget=d.budget[c]+carry, made=0;
+    // areas that a later layer will cover matter little now
+    for(let p=0;p<n;p++) Wt[p] = (asg[p]>0 && rank[asg[p]]>oi) ? 0.15 : 1;
+    while(made<budget && lines<d.maxLines){
+      full(c); if(best[c].j<0 || best[c].s<=0) break;
+      const i=at[c], j=best[c].j, col=cols[c];
+      const x0=nx[i], y0=ny[i], dx=nx[j]-x0, dy=ny[j]-y0, L=Math.max(Math.abs(dx),Math.abs(dy))|0, sx=dx/L, sy=dy/L;
+      let x=x0+.5, y=y0+.5;
+      for(let k=0;k<=L;k++){ const p=(y|0)*W+(x|0);
+        cur[p*3]+=a*(col[0]-cur[p*3]); cur[p*3+1]+=a*(col[1]-cur[p*3+1]); cur[p*3+2]+=a*(col[2]-cur[p*3+2]); upd(p); x+=sx; y+=sy; }
+      used[c][i*N+j]++; used[c][j*N+i]++;
+      prev[c]=i; at[c]=j; seqs[c].push(j); lines++; made++;
+      if((lines & 63)===0) self.postMessage({type:'progress', p:lines/d.maxLines, color:c});
+    }
+    carry = budget-made;
+  }
+  self.postMessage({type:'done', seqs, order:d.order});
+}
 self.onmessage = function(e){
   const d = e.data;
+  if (d.type==='color') return solveColor(d);
   const W = d.W, H = d.H, nx = d.nx, ny = d.ny, N = nx.length;
   const edge = d.edge;              // per-nail bitmask of board edges (rect boards)
   const gap = d.gap, strength = d.strength;
@@ -534,7 +589,7 @@ function adjustPixels(data, s){
 }
 /* Returns processing grid + darkness maps per thread color */
 function buildMaps(s, g){
-  const sc = PROC / Math.max(g.iw, g.ih);
+  const sc = (s.mode==='color' ? 300 : PROC) / Math.max(g.iw, g.ih);
   const W = Math.round(g.iw*sc)+1, H = Math.round(g.ih*sc)+1;
   const cv = document.createElement('canvas'); cv.width=W; cv.height=H;
   const ctx = cv.getContext('2d', {willReadFrequently:true});
@@ -560,56 +615,19 @@ function buildMaps(s, g){
     maps.push(m);
     threads = [ light ? {key:'w',name:'White',hex:'#f5f2ec'} : {key:'k',name:'Black',hex:'#141414'} ];
     board = light ? '#0e0e0e' : '#f7f3ec'; blend = light ? 'lighter' : 'multiply';
-  } else if (s.palette==='custom'){
-    const brd = hex2rgb(s.custom.board);
-    const cols = s.custom.colors.map(h=>({h, d:cdist(hex2rgb(h),brd)})).sort((a,b)=>a.d-b.d).map(o=>o.h);
-    threads = cols.map(h=>({key:h, name:colorName(h), hex:h}));
-    const palc = [brd, ...cols.map(hex2rgb)];
-    board = s.custom.board; blend = 'source-over';
-    const buf = new Float32Array(n*3); for(let i=0;i<n;i++){ buf[i*3]=px[i*4]; buf[i*3+1]=px[i*4+1]; buf[i*3+2]=px[i*4+2]; }
-    const raw = cols.map(()=>new Float32Array(n));
-    for (let y=0;y<H;y++) for (let x=0;x<W;x++){
-      const i=y*W+x; if(!inside[i]) continue;
-      const cl=v=>v<0?0:v>255?255:v; const c=[cl(buf[i*3]),cl(buf[i*3+1]),cl(buf[i*3+2])];
-      let bi=0, bd=1e18; for(let p=0;p<palc.length;p++){ const dd=cdist(c,palc[p]); if(dd<bd){bd=dd;bi=p;} }
-      if (bi>0) raw[bi-1][i]=1;
-      const e=[(c[0]-palc[bi][0])*.8, (c[1]-palc[bi][1])*.8, (c[2]-palc[bi][2])*.8]; // damped error
-      const spread=(xx,yy,f)=>{ if(xx<0||xx>=W||yy>=H) return; const j=yy*W+xx; if(!inside[j]) return; buf[j*3]+=e[0]*f; buf[j*3+1]+=e[1]*f; buf[j*3+2]+=e[2]*f; };
-      spread(x+1,y,7/16); spread(x-1,y+1,3/16); spread(x,y+1,5/16); spread(x+1,y+1,1/16);
-    }
-    // soften into density maps (3x3 box blur)
-    raw.forEach(r=>{
-      const m=new Float32Array(n);
-      for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const i=y*W+x; if(!inside[i]) continue; let t=0,c=0;
-        for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){ const xx=x+dx, yy=y+dy; if(xx<0||yy<0||xx>=W||yy>=H) continue; t+=r[yy*W+xx]; c++; }
-        m[i]=t/c; }
-      maps.push(m);
-    });
-    // weave big background areas first, small details last (on top)
-    const mass = maps.map(m=>m.reduce((a,v)=>a+v,0));
-    const order = mass.map((v,i)=>i).sort((x,y)=>mass[y]-mass[x]);
-    maps = order.map(i=>maps[i]); threads = order.map(i=>threads[i]);
   } else {
-    const pal = PALETTES[s.palette];
-    threads = pal.threads.filter(t=>s.threads[t.key]);
-    board = pal.board; blend = pal.blend;
-    threads.forEach(t=>{
-      const m = new Float32Array(n);
-      for (let i=0;i<n;i++){
-        if(!inside[i]) continue;
-        const r=px[i*4]/255, gg=px[i*4+1]/255, b=px[i*4+2]/255;
-        let v;
-        if (s.palette==='rgb'){ v = t.key==='r'?r : t.key==='g'?gg : b; }
-        else {
-          const k = 1-Math.max(r,gg,b);
-          if (t.key==='k') v = k;
-          else if (k>=0.999) v = 0;
-          else v = t.key==='c' ? (1-r-k)/(1-k) : t.key==='m' ? (1-gg-k)/(1-k) : (1-b-k)/(1-k);
-        }
-        m[i] = v;
-      }
-      maps.push(m);
-    });
+    // Colour: the solver works directly on the photo's RGB values (the "target")
+    let cols;
+    if (s.palette==='custom'){ board = s.custom.board; cols = s.custom.colors.slice(); }
+    else { const pal = PALETTES[s.palette]; board = pal.board; cols = pal.threads.filter(t=>s.threads[t.key]).map(t=>t.hex); }
+    threads = cols.map(h=>({key:h, name: colorName(h), hex:h}));
+    blend = 'source-over';
+    const brd = hex2rgb(board), target = new Float32Array(n*3);
+    for (let i=0;i<n;i++){
+      if (inside[i]){ target[i*3]=px[i*4]; target[i*3+1]=px[i*4+1]; target[i*3+2]=px[i*4+2]; }
+      else { target[i*3]=brd[0]; target[i*3+1]=brd[1]; target[i*3+2]=brd[2]; }
+    }
+    return { W, H, sc, maps:null, target, inside, threads, board, blend };
   }
   return { W, H, sc, maps, threads, board, blend };
 }
@@ -638,6 +656,15 @@ function drawSource(){
   const mp = buildMaps(s, g), mc = $('cvMap');
   mc.width = mp.W; mc.height = mp.H;
   const mctx = mc.getContext('2d'), out = mctx.createImageData(mp.W, mp.H);
+  if (mp.target){ // show the photo mapped to the nearest available thread colour
+    const palc = [hex2rgb(mp.board), ...mp.threads.map(t=>hex2rgb(t.hex))];
+    for (let i=0;i<mp.W*mp.H;i++){
+      const c=[mp.target[i*3],mp.target[i*3+1],mp.target[i*3+2]]; let bi=0,bd=1e18;
+      palc.forEach((p,k)=>{ const dd=cdist(c,p); if(dd<bd){bd=dd;bi=k;} });
+      out.data[i*4]=palc[bi][0]; out.data[i*4+1]=palc[bi][1]; out.data[i*4+2]=palc[bi][2]; out.data[i*4+3]=255;
+    }
+    mctx.putImageData(out,0,0); mc.style.background = mp.board; return;
+  }
   const pal = mp.threads.map(t=>[parseInt(t.hex.slice(1,3),16),parseInt(t.hex.slice(3,5),16),parseInt(t.hex.slice(5,7),16)]);
   const add = mp.blend==='lighter', over = mp.blend==='source-over', bc = hex2rgb(mp.board);
   for (let i=0;i<mp.W*mp.H;i++){
@@ -662,6 +689,7 @@ function generate(){
   if (!g) return toast('Check board size');
   if (g.count < 20) return toast('Too few nails — reduce spacing or enlarge board');
   const mp = buildMaps(s, g);
+  if (mp.target) return generateColor(s, g, mp);
   const mass = mp.maps.map(m=>{ let t=0; for (let i=0;i<m.length;i++) t+=Math.max(0,m[i]); return t; });
   const tot = mass.reduce((a,b)=>a+b,0) || 1;
   const counts = mass.map(v=>Math.max(1, Math.round(s.lines*v/tot)));
@@ -696,6 +724,41 @@ function generate(){
   };
   worker.postMessage({W:mp.W, H:mp.H, nx, ny, edge, gap:s.gap, strength, counts, maps:mp.maps}, mp.maps.map(m=>m.buffer));
 }
+const COLOR_ALPHA = [0, .14, .2, .27, .35, .45];
+function generateColor(s, g, mp){
+  const nx = new Float32Array(g.count), ny = new Float32Array(g.count), edge = new Uint8Array(g.count);
+  g.nails.forEach((n,i)=>{ nx[i]=Math.min(mp.W-1, n[0]*mp.sc); ny[i]=Math.min(mp.H-1, n[1]*mp.sc); edge[i]=n[2]; });
+  const alpha = COLOR_ALPHA[s.weight];
+  if (worker) worker.terminate();
+  worker = new Worker(URL.createObjectURL(new Blob([$('workerSrc').textContent], {type:'text/javascript'})));
+  setBusy(true);
+  const t0 = performance.now();
+  worker.onmessage = e=>{
+    const d = e.data;
+    if (d.type==='progress'){
+      $('prog').firstElementChild.style.width = (d.p*100).toFixed(1)+'%';
+      $('status').textContent = `Matching colors… ${Math.round(d.p*100)}%`;
+    } else if (d.type==='done'){
+      worker.terminate(); worker = null; setBusy(false);
+      const secs = ((performance.now()-t0)/1000).toFixed(1);
+      // weave order: threads with the most lines (background) first, details last
+      const colors = d.order.map(i=>({name:mp.threads[i].name, hex:mp.threads[i].hex, seq:Array.from(d.seqs[i])}))
+        .filter(c=>c.seq.length>1);
+      result = { name:(img._name||'Template').replace(/\.[^.]+$/,''), createdAt:Date.now(), settings:s,
+        board: mp.board, blend:'source-over', alpha, lineCm: 1/mp.sc, colors, progress:0 };
+      currentTplId = null; onResult();
+      const used = totalLines(result);
+      $('status').textContent = `Done in ${secs}s — ${fmt(used)} lines` + (used < s.lines*0.98 ? ' (stopped early: more lines would not improve the match)' : '.');
+    }
+  };
+  const palc=[hex2rgb(mp.board), ...mp.threads.map(t=>hex2rgb(t.hex))], area=new Float64Array(palc.length), assign=new Uint8Array(mp.W*mp.H);
+  for(let i=0;i<mp.W*mp.H;i++){ if(!mp.inside[i]) continue; const c=[mp.target[i*3],mp.target[i*3+1],mp.target[i*3+2]]; let bi=0,bd=1e18; palc.forEach((p,k)=>{const dd=cdist(c,p); if(dd<bd){bd=dd;bi=k;}}); area[bi]++; assign[i]=bi; }
+  const share=mp.threads.map((t,i)=>area[i+1]); const tot=share.reduce((x,y)=>x+y,0)||1;
+  const budget=share.map(v=>Math.max(Math.round(s.lines*0.03), Math.round(s.lines*v/tot)));
+  const order=mp.threads.map((t,i)=>i).sort((x,y)=>share[y]-share[x]);
+  worker.postMessage({type:'color', order, budget, assign, W:mp.W, H:mp.H, nx, ny, edge, gap:s.gap, alpha, maxLines:s.lines, pen: 0.5,
+    target: mp.target, board: hex2rgb(mp.board), cols: mp.threads.map(t=>hex2rgb(t.hex))}, [mp.target.buffer]);
+}
 function setBusy(b){
   $('btnGen').classList.toggle('hidden', b); $('btnCancel').classList.toggle('hidden', !b);
   $('prog').style.display = b ? 'block' : 'none'; $('prog').firstElementChild.style.width='0';
@@ -716,7 +779,7 @@ function onResult(){
   // flatten weave steps
   const groups=[], ks=[]; result.colors.forEach((c,gi)=>{ for(let k=1;k<c.seq.length;k++){ groups.push(gi); ks.push(k); } });
   result._g = groups; result._k = ks;
-  $('alpha').value = result.settings.mode==='color' ? 22 : (result.settings.mode==='mono'?16:20);
+  $('alpha').value = result.alpha ? Math.round(result.alpha*100) : (result.settings.mode==='mono'?16:20);
   $('vAlpha').textContent = $('alpha').value+'%';
   renderPreview(); renderStats(); stepsColor=0; stepsPage=0; renderSteps(); initWeave();
   showTab('preview');
@@ -731,7 +794,7 @@ function renderBoard(cv, r, uptoStep, maxPx){
   if (r.settings.shape==='circle'){ ctx.beginPath(); ctx.arc(cv.width/2, cv.height/2, cv.width/2, 0, 7); ctx.fill(); }
   else ctx.fillRect(0,0,cv.width,cv.height);
   ctx.save(); ctx.globalCompositeOperation = r.blend; ctx.globalAlpha = +$('alpha').value/100;
-  ctx.lineWidth = Math.max(.6, sc*0.06);
+  ctx.lineWidth = r.lineCm ? Math.max(.5, r.lineCm*sc) : Math.max(.6, sc*0.06);
   let drawn = 0; const limit = uptoStep==null ? Infinity : uptoStep;
   outer: for (const c of r.colors){
     ctx.strokeStyle = c.hex;
@@ -799,7 +862,7 @@ function weaveFull(){
 function weaveAdvance(){
   // draw the single new line onto base canvas
   const gi = result._g[wPos-1], k = result._k[wPos-1], c = result.colors[gi], {ctx,sc,b,g} = wInfo;
-  ctx.save(); ctx.globalCompositeOperation = result.blend; ctx.globalAlpha = +$('alpha').value/100; ctx.strokeStyle = c.hex; ctx.lineWidth = Math.max(.6, sc*0.06);
+  ctx.save(); ctx.globalCompositeOperation = result.blend; ctx.globalAlpha = +$('alpha').value/100; ctx.strokeStyle = c.hex; ctx.lineWidth = result.lineCm ? Math.max(.5, result.lineCm*sc) : Math.max(.6, sc*0.06);
   const p=g.nails[c.seq[k-1]], q=g.nails[c.seq[k]];
   ctx.beginPath(); ctx.moveTo(b+p[0]*sc,b+p[1]*sc); ctx.lineTo(b+q[0]*sc,b+q[1]*sc); ctx.stroke(); ctx.restore();
 }
@@ -914,7 +977,7 @@ $('btnSave').onclick = ()=>{
   const name = prompt('Template name', result.name); if (name===null) return;
   result.name = name.trim() || result.name;
   const id = currentTplId || ('t'+Date.now());
-  const data = { name:result.name, createdAt:result.createdAt, settings:result.settings, board:result.board, blend:result.blend,
+  const data = { name:result.name, createdAt:result.createdAt, settings:result.settings, board:result.board, blend:result.blend, alpha:result.alpha, lineCm:result.lineCm,
     colors: result.colors.map(c=>({name:c.name, hex:c.hex, seq:c.seq})), progress: result.progress||0 };
   try {
     localStorage.setItem('gs_t_'+id, JSON.stringify(data));
