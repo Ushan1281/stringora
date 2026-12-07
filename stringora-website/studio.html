@@ -311,7 +311,7 @@ main{display:flex;flex-direction:column;min-width:0}
 <script type="text/js-worker" id="workerSrc">
 function solveColor(d){
   const W=d.W, H=d.H, nx=d.nx, ny=d.ny, N=nx.length, edge=d.edge, gap=d.gap, a=d.alpha;
-  const T=d.target, cols=d.cols, K=cols.length, n=W*H, S=1/65025, PEN=d.pen;
+  const T=d.target, cols=d.cols, K=cols.length, n=W*H, S=1/65025, PEN=d.pen, IMP=d.imp;
   // current simulated board colour, starts as the bare board
   const cur=new Float32Array(n*3); for(let i=0;i<n;i++){ cur[i*3]=d.board[0]; cur[i*3+1]=d.board[1]; cur[i*3+2]=d.board[2]; }
   // G[c][p] = how much closer pixel p gets to the photo if thread c crosses it
@@ -326,7 +326,7 @@ function solveColor(d){
     const x0=nx[i], y0=ny[i], dx=nx[j]-x0, dy=ny[j]-y0, L=Math.max(Math.abs(dx),Math.abs(dy))|0;
     if(L<2) return -1e9;
     const sx=dx/L, sy=dy/L, g=G[c]; let x=x0+.5, y=y0+.5, s=0;
-    for(let k=0;k<=L;k++){ const v=g[(y|0)*W+(x|0)]; s+= v>0 ? v : v*PEN; x+=sx; y+=sy; }
+    for(let k=0;k<=L;k++){ const v=g[(y|0)*W+(x|0)]; const q=(y|0)*W+(x|0); s+= (v>0 ? v : v*PEN)*IMP[q]; x+=sx; y+=sy; }
     return s/(L+1);
   }
   const at=new Int32Array(K), prev=new Int32Array(K).fill(-1), used=[], seqs=[], best=[];
@@ -791,8 +791,28 @@ function generateColor(s, g, mp){
       $('status').textContent = `Done in ${secs}s — ${fmt(used)} lines` + (used < s.lines*0.98 ? ' (stopped early: more lines would not improve the match)' : '.');
     }
   };
-  worker.postMessage({type:'color', block: 1, W:mp.W, H:mp.H, nx, ny, edge, gap:s.gap, alpha, maxLines:s.lines, pen: 0.5,
-    target: mp.target, board: hex2rgb(mp.board), cols: mp.threads.map(t=>hex2rgb(t.hex))}, [mp.target.buffer]);
+  // importance map: edges & facial features count more than flat areas
+  const imp = new Float32Array(mp.W*mp.H), Wd=mp.W, Hd=mp.H, T=mp.target;
+  { const lum=new Float32Array(Wd*Hd); for(let i=0;i<Wd*Hd;i++) lum[i]=0.299*T[i*3]+0.587*T[i*3+1]+0.114*T[i*3+2];
+    const e=new Float32Array(Wd*Hd);
+    for(let y=1;y<Hd-1;y++) for(let x=1;x<Wd-1;x++){ const i=y*Wd+x;
+      const gx=lum[i-Wd+1]+2*lum[i+1]+lum[i+Wd+1]-lum[i-Wd-1]-2*lum[i-1]-lum[i+Wd-1];
+      const gy=lum[i+Wd-1]+2*lum[i+Wd]+lum[i+Wd+1]-lum[i-Wd-1]-2*lum[i-Wd]-lum[i-Wd+1];
+      e[i]=Math.sqrt(gx*gx+gy*gy); }
+    // blur (radius 3, two box passes) so features get a soft halo
+    const tmp=new Float32Array(Wd*Hd), R=3;
+    for(let y=0;y<Hd;y++){ let acc=0; for(let x=-R;x<Wd+R;x++){ if(x+R<Wd) acc+=e[y*Wd+x+R]; if(x-R-1>=0) acc-=e[y*Wd+x-R-1]; if(x>=0&&x<Wd) tmp[y*Wd+x]=acc/(2*R+1); } }
+    for(let x=0;x<Wd;x++){ let acc=0; for(let y=-R;y<Hd+R;y++){ if(y+R<Hd) acc+=tmp[(y+R)*Wd+x]; if(y-R-1>=0) acc-=tmp[(y-R-1)*Wd+x]; if(y>=0&&y<Hd) e[y*Wd+x]=acc/(2*R+1); } }
+    const sorted=Array.from(e).filter((v,i)=>mp.inside[i]).sort((a,b)=>a-b), p95=sorted[Math.floor(sorted.length*.95)]||1;
+    const KI = 4;
+    for(let i=0;i<Wd*Hd;i++) imp[i] = 1 + KI*Math.min(1, e[i]/p95);
+  }
+  const CW = 3;
+  const tr = (r,g,b)=>{ const Y=0.299*r+0.587*g+0.114*b; return [Y, (b-Y)*0.564*CW, (r-Y)*0.713*CW]; };
+  const tT = new Float32Array(T.length); for(let i=0;i<T.length;i+=3){ const v=tr(T[i],T[i+1],T[i+2]); tT[i]=v[0]; tT[i+1]=v[1]; tT[i+2]=v[2]; }
+  const bb = hex2rgb(mp.board), tB = tr(bb[0],bb[1],bb[2]), tC = mp.threads.map(t=>{ const c=hex2rgb(t.hex); return tr(c[0],c[1],c[2]); });
+  worker.postMessage({type:'color', imp, block: 1, W:mp.W, H:mp.H, nx, ny, edge, gap:s.gap, alpha, maxLines:s.lines, pen: 0.5,
+    target: tT, board: tB, cols: tC}, [tT.buffer]);
 }
 function setBusy(b){
   $('btnGen').classList.toggle('hidden', b); $('btnCancel').classList.toggle('hidden', !b);
